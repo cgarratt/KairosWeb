@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "shared_route_content_for_buy_sell_and_all_tokens",
+    "old_web_paths_redirect_with_token",
+    "web_navigation_and_modes_api",
+    "forecast_remains_available",
+    "guest_routes_protect_orders",
+    "unavailable_market_and_pivots_keep_read_only_tracking",
+    "chromium_checks_both_routes_percentage_validation_and_token_form",
+    "health_release_assets"
+  ],
+  "data": "published Master and captured spot with simulated pivot and ledger inputs",
+  "deployed": false
+}

@@ -37,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.18'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.19'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -73,9 +73,7 @@ def policy_numeric(key, allowed):
 MODE_DEFS = [
     {'slug':'portafolio','name':'Portafolio','subtitle':'Visión ejecutiva y valoración en BTC','description':'Única página principal: distribución, balance, rentabilidad y custodia.'},
     {'slug':'balancer','name':'Balancer','subtitle':'Rebalanceo y liquidez','description':'Propuestas de rebalanceo, control de piso de liquidez y protección de Core.'},
-    {'slug':'compras','name':'Compras','subtitle':'Despliegue de liquidez','description':'Anclas por ciclo: O2 usa CL/O1; O4 usa O2/O3. Solo simulaciones INFRA.'},
-    {'slug':'ventas','name':'Ventas','subtitle':'Objetivo USDT','description':'Propuestas solo SELL para acercarse a la meta de liquidez y reducir sobrepeso.'},
-    {'slug':'ordenes','name':'Órdenes','subtitle':'Seguimiento de órdenes','description':'Propuestas por onda y ejecuciones acreditadas mediante KairosGPT.'},
+    {'slug':'ordenes','name':'Órdenes','subtitle':'Compras, ventas y seguimiento','description':'Pivotes semanales, simulación Fibonacci y seguimiento por token.'},
     {'slug':'forecast','name':'Forecast','subtitle':'Cycle Low → O5','description':'Tabla de niveles O2C1–O2C4 y ondas/pivotes proyectados; todo es simulación.'},
 ]
 # Future mode enablement is centralized: disabled modes do not appear in any global nav.
@@ -184,7 +182,7 @@ def _portfolio_authorized():
 def authenticate():
     path = request.path
     # Static assets and Render liveness are public. API values remain private.
-    if path == '/health' or path.startswith('/static/') or path in ('/login', '/logout', '/api/modes', '/pwa/sw.js'):
+    if request.endpoint == 'legacy_trade_page' or path == '/health' or path.startswith('/static/') or path in ('/login', '/logout', '/api/modes', '/pwa/sw.js'):
         return None
     if not _portfolio_authorized():
         if path == '/pwa' or path.startswith('/pwa/'):
@@ -285,7 +283,7 @@ def bind_published_sheet():
     independent={'/health','/api/mcp-status','/api/mcp-config-check','/api/mcp-diagnostics',
                  '/api/alerts/unread','/api/alerts/read','/api/alerts/read-all',
                  '/api/history/refresh','/api/market-status','/api/modes','/api/hype-macro','/api/sheets-status', '/api/mcp-refresh', '/api/health/diagnostics'}
-    if request.endpoint == 'pwa_forecast_redirect' or request.path in independent or request.path in ('/','/login','/logout','/admin/login','/api/admin/session','/pwa','/pwa/sw.js') or request.path=='/settings' or request.path.startswith('/static/'):
+    if request.endpoint in ('legacy_trade_page', 'pwa_forecast_redirect') or request.path in independent or request.path in ('/','/login','/logout','/admin/login','/api/admin/session','/pwa','/pwa/sw.js') or request.path=='/settings' or request.path.startswith('/static/'):
         return None
     try:
         valuation_only = request.endpoint in ('pwa_home', 'integral_portfolio_page', 'portfolio', 'spot_refresh')
@@ -1872,6 +1870,13 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
             'total_value': sum(row['value'] or 0. for row in rows) if weights is not None and base is not None else None}
 
 
+@app.get('/mode/compras')
+@app.get('/mode/ventas')
+def legacy_trade_page():
+    token = request.args.get('token')
+    return redirect(url_for('orders_inbox_page', **({'token': token} if token is not None else {})))
+
+
 @app.get('/pwa/ordenes')
 @app.route('/mode/ordenes')
 def orders_inbox_page():
@@ -1881,7 +1886,7 @@ def orders_inbox_page():
     Balancer recommendations. Missing structural quotes must not erase valid
     balance proposals. All outputs remain phase-1, non-executable.
     """
-    mode=MODES_BY_SLUG['ordenes']
+    requested_token = request.args.get('token', 'BTC').upper()
     from orders_workflow import registered_orders
     stage='Registro de órdenes'
     try:
@@ -1928,46 +1933,34 @@ def orders_inbox_page():
         zero_weight_purchase_states(buy,managed_orders.get('records',[]))
         from orders_inbox import classify_purchase_views
         classify_purchase_views(buy,inbox['candidates'],managed_orders.get('records',[]))
-        if request.path.startswith('/pwa/'):
-            selected = request.args.get('token', 'BTC').upper()
-            if selected not in active_tokens:
-                selected = ''
-            selected_row = next((r for r in d['rows'] if r['token'] == selected), None)
-            leg = (_pwa_weekly_simulation(selected, selected_row['price'], observed)
-                   if selected_row else None)
-            cancelled = [r for r in managed_orders.get('canonical_rows', [])[1:]
-                         if len(r) > 11 and str(r[11]).upper() in ('CANCELLED', 'CANCELED')]
-            return render_template('pwa/orders.html', master=APP_VERSION, tokens=sorted(active_tokens),
-                                   selected=selected, selected_row=selected_row, leg=leg,
-                                   plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, buy, inbox['candidates']),
-                                   candidates=inbox['candidates'], records=managed_orders.get('records', []),
-                                   cancelled=cancelled, issue=managed_orders.get('error') or structural_note)
-        from orders_inbox import visible_order_rows
-        inbox['candidates'],visible_records=visible_order_rows(inbox['candidates'],managed_orders.get('records',[]))
-        managed_orders=dict(managed_orders,records=visible_records)
-        return render_template('ordenes.html',mode=mode,inbox=inbox,observed=observed,
-                               snapshot=g.kairos_state['control']['snapshot_id'],master=APP_VERSION,error=None,
-                               structural_note=structural_note,
-                               managed_orders=managed_orders,
-                               tier_by_token={row['token']:row['tier'] for row in d['rows']})
-    except Exception as exc:
-        incident=uuid.uuid4().hex[:10]
-        app.logger.exception('Orders inbox DATA_ERROR id=%s stage=%s',incident,stage)
-        if request.path == '/pwa/ordenes':
-            tokens = sorted(g.kairos_state['wave_pivots'])
-            selected = request.args.get('token', 'BTC').upper()
-            selected = selected if selected in tokens else ''
-            leg = _pwa_weekly_simulation(selected, None, None) if selected else None
-            return render_template('pwa/orders.html', master=APP_VERSION, tokens=tokens,
-                                   selected=selected, leg=leg, candidates=[], cancelled=[],
-                                   plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state),
-                                   records=managed_orders.get('records', []),
-                                   issue='No se pudo actualizar ' + stage + '. Las referencias publicadas se muestran por separado.'), 503
-        # Do not leak raw MCP credentials, response bodies or sensitive traces.
-        return render_template('ordenes.html',mode=mode,inbox=None,observed=None,
-                               snapshot=g.kairos_state['control']['snapshot_id'],master=APP_VERSION,error='No se pudo verificar '+stage+'. Ninguna propuesta nueva mostrada.',
-                               structural_note=None,error_id=incident,error_stage=stage,
-                               managed_orders=managed_orders),503
+        stage = 'Simulación semanal'
+        selected = requested_token if requested_token in active_tokens else ''
+        selected_row = next((r for r in d['rows'] if r['token'] == selected), None)
+        leg = (_pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None)
+        cancelled = [r for r in managed_orders.get('canonical_rows', [])[1:]
+                     if len(r) > 11 and str(r[11]).upper() in ('CANCELLED', 'CANCELED')]
+        return render_template('pwa/orders.html', master=APP_VERSION, tokens=sorted(active_tokens),
+                               selected=selected, selected_row=selected_row, leg=leg,
+                               plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, buy, inbox['candidates']),
+                               candidates=inbox['candidates'], records=managed_orders.get('records', []),
+                               cancelled=cancelled, issue=managed_orders.get('error') or structural_note)
+    except Exception:
+        incident = uuid.uuid4().hex[:10]
+        app.logger.exception('Orders inbox DATA_ERROR id=%s stage=%s', incident, stage)
+        tokens = sorted(g.kairos_state['wave_pivots'])
+        selected = requested_token if requested_token in tokens else ''
+        leg = plan = None
+        if selected:
+            try:
+                leg = _pwa_weekly_simulation(selected, None, None)
+                plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state)
+            except Exception:
+                app.logger.exception('Orders weekly reference unavailable id=%s', incident)
+        return render_template('pwa/orders.html', master=APP_VERSION, tokens=tokens,
+                               selected=selected, leg=leg, plan=plan, candidates=[], cancelled=[],
+                               records=managed_orders.get('records', []), error_id=incident,
+                               issue='No se pudo actualizar ' + stage + '. El seguimiento muestra los registros disponibles.'), 503
+
 
 @app.route('/api/orders/extract-image', methods=['POST'])
 def extract_order_image():
@@ -2045,18 +2038,6 @@ def mode_page(slug):
         if slug == 'balancer':
             template = 'pwa/balancer.html' if request.path.startswith('/pwa/') else 'balancer.html'
             return render_template(template, master=APP_VERSION, payload=payload)
-        if slug == 'ventas':
-            override=request.args.get('usdt_pct')
-            if override is not None:
-                try:
-                    override=float(override)
-                    if not math.isfinite(override) or not 0<=override<=100:
-                        raise ValueError('porcentaje fuera de rango')
-                except (ValueError, TypeError):
-                    abort(400, description='Objetivo de USDT inválido: usar 0–100%')
-                payload['current']['requested_percent']=override
-        # All four simulation modes receive the same read-only wave reference.
-        # A slider can modify a scenario, never the Master-confirmed wave price.
         active_tokens = {row['token'] for row in _active_rows(dashboard['rows'])}
         payload['wave_pivots'] = {token: record for token, record in g.kairos_state['wave_pivots'].items()
                                   if token in active_tokens}
@@ -2064,7 +2045,7 @@ def mode_page(slug):
         payload['wave_levels']=published_wave_levels(payload['wave_pivots'])
         payload['confirmed_pivot_count']=sum(1 for rec in payload['wave_pivots'].values()
                for wave in rec['waves'].values() if wave['status']=='CONFIRMADO')
-        template = 'trade_sim.html' if slug in ('compras', 'ventas') else 'forecast.html' if slug == 'forecast' else 'tradingbot.html' if slug == 'tradingbot' else 'mode.html'
+        template = 'forecast.html' if slug == 'forecast' else 'mode.html'
         return render_template(template, mode=mode, payload=payload, error=None, diagnostic=None, master=APP_VERSION)
     except HTTPException:
         raise
@@ -2610,7 +2591,7 @@ def _deployed_asset_status():
         'buy_weekly_ui': ('templates/trade_sim.html', ('buy_eligibility', 'requireEligibility')),
         'buy_p1p2_anchors': ('templates/trade_sim.html', ('Maestro de Precios - Retrocesos Fibo', '<th>P1</th><th>P2</th>', 'pivot-anchor-dot')),
         'buy_p1p2_policy': ('buy_weekly_policy.py', ('def select_p1_p2_buy_impulse(', 'P1_ADMITIDO_P2_MAXIMO_SEMANAL_POSTERIOR')),
-        'orders_page': ('templates/ordenes.html', ('Órdenes recomendadas', 'id="orders-level"', 'SIN ÓRDENES REMOTAS')),
+        'orders_page': ('templates/pwa/orders.html', ('id="ord-token"', 'Niveles y asignación Fibonacci', 'data-pct', 'Seguimiento')),
         'orders_partial_structural_fallback': ('app.py', ('def orders_inbox_page(', 'Estructura semanal MCP', 'build_order_inbox(d,buy,bal')),
         'orders_engine': ('orders_inbox.py', ('def build_order_inbox(', 'def structural_sell_candidates(', 'def portfolio_candidates(', "'buy_usdt':", "'sell_units':")),
         'orders_filters': ('static/orders_inbox.js', ('function visible(', 'orders-venue', 'orders-tier', 'orders-side', 'orders-token', 'orders-level')), 
@@ -2643,7 +2624,6 @@ def _deployed_asset_status():
         'forecast_elliott_table': ('templates/forecast.html', ('Simulación - Ondas Elliott', '<th>O5 (SH3)</th>')),
         'orders_workflow': ('orders_workflow.py', ('def registered_orders(', 'def validate_transition(', 'def write_event(', 'PENDIENTE_CONCILIACION')),
         'orders_management_api': ('app.py', ('def manage_order_lifecycle(',"'/api/orders/manage'")),
-        'orders_simple_filters': ('templates/ordenes.html', ('Órdenes recomendadas','id="orders-venue"','id="orders-tier"','id="orders-side"','id="orders-token"')),
         'forecast_master_pivots': ('app.py', ("'published_cl':w.get('cycle_low')", "'cl_status':w.get('cl_status','PROPUESTO')", "'waves':w.get('waves',{})")),
     }
     critical['forecast_master_v3035']=('wave_macro_context.py', ('def published_forecast_context(', "'simulation_only':True", "'O1_source':'07_PIVOTES_PUBLICADO'"))

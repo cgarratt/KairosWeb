@@ -1,12 +1,18 @@
 {% extends 'base.html' %}
 {% block title %}Kairos · Órdenes{% endblock %}
+{% block head %}
+{% if not request.path.startswith('/pwa/') %}
+<link rel="stylesheet" href="{{ url_for('static', filename='pwa/v1.css', v=master) }}">
+{% endif %}
+<style>.orders-view .pwa-scroll { overflow-x: auto; }</style>
+{% endblock %}
 {% macro number(val, places=8) %}{% if val is number %}{{ ('%.*f'|format(places,val)).rstrip('0').rstrip('.') }}{% else %}N/D{% endif %}{% endmacro %}
 {% macro side(val) %}{{ {'BUY':'Compra','SELL':'Venta'}.get(val,val) }}{% endmacro %}
 {% block content %}
-<main class="pwa-content">
+<main class="pwa-content orders-view">
 <h2>Órdenes</h2>
-{% if issue %}<p data-report-notice class="panel" role="status">{{ issue }}</p>{% endif %}
-<form class="panel" method="get" action="/pwa/ordenes">
+{% if issue %}<p data-report-notice class="panel" role="status">{{ issue }}{% if error_id %} ID {{ error_id }}.{% endif %}</p>{% endif %}
+<form class="panel" method="get" action="{{ request.path }}">
  <label for="ord-token">Token</label>
  <select id="ord-token" name="token"><option value="">Todos</option>{% for token in tokens %}<option value="{{ token }}" {% if selected==token %}selected{% endif %}>{{ token }}</option>{% endfor %}</select>
  <button type="submit" class="btn">Ver</button>
