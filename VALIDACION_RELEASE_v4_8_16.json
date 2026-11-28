@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "web_and_pwa_unified_view_with_published_master_and_test_spot",
+    "sell_rows_before_buy_rows",
+    "reserve_plus_gross_simulated_sales",
+    "no_sales_with_reserve",
+    "unspent_budget_when_no_deficit",
+    "final_weights_include_sales_and_purchases",
+    "conditional_buys_excluded_from_order_inbox",
+    "btc_never_sell",
+    "health_release_assets"
+  ],
+  "deployed": false
+}

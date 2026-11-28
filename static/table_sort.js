@@ -56,7 +56,7 @@
     });
   }
   function init(table){
-    if(table.dataset.sortReady==='1')return;
+    if(table.dataset.sortReady==='1'||table.dataset.sortDisabled==='true')return;
     const head=table.tHead,body=table.tBodies[0];
     if(!head||!body)return;
     // For tables with grouped headers, use a single unambiguous column row only.

@@ -28,10 +28,8 @@ from werkzeug.exceptions import HTTPException
 from google_sheets_master import get_state, SheetDataError, public_failure_code, cache_status as sheet_cache_status
 from hype_weekly import aggregate_weeks, HypeHistoryError
 from portfolio_unrealized import summarize_unrealized, portfolio_allocation, category_allocation, pri_valuation_history, btc_equivalent, current_capital_distribution
-from custody_balancer import compare_custody
-from custody_balancer import CustodyError
 from venue_allocation import cash_from_snapshot, TOKEN_VENUES
-from liquidity_reserves import calculate_budgets, allocation_from_master, budgets_from_master, liquidity_allocation, liquidity_by_venue
+from liquidity_reserves import calculate_budgets, budgets_from_master
 from orders_inbox import drift_tone, tradingbot_tokens
 from kairos_sheets_features import (
     unread_alerts, mark_alert_read, mark_all_alerts_read, settings_data, prepare_changes,
@@ -39,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.15'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.16'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1548,112 +1546,69 @@ def build_mode_payload(slug, d, observed):
 
 
 def balancer_report(d, observed):
-    """Read-only liquidity accounting and independent illustrative buy/sell projections.
+    """Simulate sales first, then purchases with the reserve and sale proceeds."""
+    from orders_inbox import allocate_infra_buys, overweight_sell_plan
 
-    Commitments cannot be inferred from this static snapshot; don't label theoretical
-    capacity as real executable cash.
-    """
     rows = sorted(_active_rows(d['rows']), key=lambda row: row['value'], reverse=True)
-    p=d['total_value']; cash=d['usdt_total']; crypto=d['crypto_value']
-    trading=d['trading_reserve']
     parameters = g.kairos_state['parameters']
     gate = parameters.get('BALANCER_AUTO_RESERVE_ENABLED')
     if gate is not None and (gate.get('status') != 'APROBADO' or type(gate.get('value')) is not bool):
         raise ValueError('BALANCER_AUTO_RESERVE_ENABLED requiere un booleano aprobado')
-    read_only = gate is not None and gate['value'] is False
+    cash = d['usdt_total']
+    trading = d['trading_reserve']
     commitments = d.get('pending_buy_usdt', 0)
-    if read_only:
-        reserves = calculate_budgets(cash, trading, balancer_allocated=0.,
-                                     buy_commitments=commitments)
+    if gate is not None and not gate['value']:
+        budgets = calculate_budgets(cash, trading, balancer_allocated=0.,
+                                    buy_commitments=commitments)
     else:
-        reserves = budgets_from_master(parameters, cash, trading, p,
-                                       buy_commitments=commitments)
-    reserve=reserves['balancer_max']
-    floor=approved_numeric('STRUCTURAL_USDT_TARGET')*p  # reference target only
-    gap=max(0.,floor-cash)
-    excess=max(0.,cash-floor)
-    operational_25=.25*p  # legacy informational figure only
-    c1=0.;c2=0.
-    residual_after_bags=reserves['weekly_uncommitted']
-    reserve_nominal=policy_numeric('BALANCER_NOMINAL_REFERENCE_P',{'REFERENCIA_NO_TOPE'})*p
-    theoretical_ceiling=reserves['compras_max']
-    band=relative_band(PARAMETERS)
-    # Custody Balancer: published 02_POSICIONES + 04_CUSTODIA, unit-only calculation.
-    # The comparison does not assume orders filled or any custody transfer.
-    custody_positions = {
-        ('PUMPFUN' if r['token']=='PUMP' else r['token']): {
-            'tier':r['tier'], 'units':r['units'], 'hodl':r['hodl_units'],
-            'core':r['core_units'], 'exchange':r['exchange_units']
-        } for r in rows
-    }
-    custody_comparison = compare_custody(custody_positions, g.kairos_state['custody_policy'], min_transfer_fraction=.05,
-        reserved_exchange={('PUMPFUN' if r['token']=='PUMP' else r['token']):r['reserved_sell_units']
-                           for r in rows if r.get('reserved_sell_units',0)>0})
-    buy_candidates=[r for r in rows if r['drift_pp'] < -band*r['target']-1e-9]
-    sell_candidates=[r for r in rows if r['drift_pp'] > band*r['target']+1e-9 and r['token']!='BTC']
-    from orders_inbox import allocate_infra_buys, overweight_sell_plan
-    # Reader certifies 05_ORDENES contains no operational open orders.
-    # This is *only* the published ledger, NOT live exchange verification.
-    sale_preview=overweight_sell_plan(rows,band)
-    sale_total=sum(x['value'] for x in sale_preview)
-    current_cash_capacity=reserve
-    # Conditional scenario: sale proceeds are hypothetical until fill is verified.
-    # A read-only what-if uses gross simulated proceeds solely as an illustrative
-    # ceiling; no proceeds are credited or reserved for Balancer.
-    projected_cash_capacity = (sale_total if read_only else budgets_from_master(
-        parameters, cash, trading, p, buy_commitments=commitments,
-        conditional_sell_proceeds=sale_total)['balancer_with_sales_conditional'])
-    buy_preview=allocate_infra_buys(rows,current_cash_capacity,band)
-    buy_total=sum(x['value'] for x in buy_preview)
-    sold_by_token={x['token']:x['value'] for x in sale_preview}
-    conditional_rows=[{**r,'value':r['value']-sold_by_token.get(r['token'],0.)} for r in rows]
-    conditional_crypto=max(0.,crypto-sale_total)
-    for r in conditional_rows:
-        r['weight']=r['value']/conditional_crypto if conditional_crypto else 0.0
-        r['drift_pp']=(r['weight']-r['target'])*100
-    conditional_buys=allocate_infra_buys(conditional_rows,projected_cash_capacity,band)
-    conditional_by_token={x['token']:x['value'] for x in conditional_buys}
-    # Keep all conditional candidates visible, including INFRA created by a
-    # hypothetical sale. The 'after sales' column is purely conditional.
-    initial_by_token={x['token']:x for x in buy_preview}
-    displayed={r['token']:r for r in buy_candidates}
-    displayed.update({r['token']:r for r in rows if r['token'] in conditional_by_token})
-    buy_preview=[initial_by_token.get(token,{'token':token,'value':0.,'reference':0.,
-                 'weight':r['weight'],'target':r['target'],'drift':r['drift_pp']})
-                 for token,r in displayed.items()]
-    buy_with_sales=[{'token':r['token'],'value':conditional_by_token.get(r['token'],0.)}
-                    for r in buy_preview]
-    buy_total_after_sales=sum(x['value'] for x in conditional_buys)
-    post_sale_weights = {r['token']: r['weight'] for r in conditional_rows}
-    post_sale_purchases = [
-        {'token': r['token'], 'value': r['value'],
-         'post_sale_weight': post_sale_weights[r['token']], 'target': r['target']}
-        for r in conditional_buys if r['value'] > 0
+        budgets = budgets_from_master(parameters, cash, trading, d['total_value'],
+                                      buy_commitments=commitments)
+    reserve = budgets['balancer_max']
+    band = relative_band(parameters)
+
+    sales = [sale for sale in overweight_sell_plan(rows, band) if sale['value'] > 0]
+    sale_total = sum(sale['value'] for sale in sales)
+    sold = {sale['token']: sale['value'] for sale in sales}
+    after_sales = [{**row, 'value': row['value'] - sold.get(row['token'], 0.)}
+                   for row in rows]
+    crypto_after_sales = sum(row['value'] for row in after_sales)
+    for row in after_sales:
+        row['weight'] = row['value'] / crypto_after_sales if crypto_after_sales else 0.
+        row['drift_pp'] = (row['weight'] - row['target']) * 100
+
+    budget = reserve + sale_total
+    buys = allocate_infra_buys(after_sales, budget, band)
+    prices = {row['token']: row['price'] for row in rows}
+    for buy in buys:
+        buy['units'] = buy['value'] / prices[buy['token']]
+    buy_total = sum(buy['value'] for buy in buys)
+    bought = {buy['token']: buy['value'] for buy in buys}
+    final_crypto = crypto_after_sales + buy_total
+    final_weights = [
+        {
+            'token': row['token'],
+            'current': row['weight'],
+            'target': row['target'],
+            'post': (row['value'] - sold.get(row['token'], 0.) + bought.get(row['token'], 0.))
+                    / final_crypto if final_crypto else None,
+        }
+        for row in rows
     ]
-    # Independent outcomes: BUY-only and SELL-only, never count proceeds as real.
-    after_buy_crypto=crypto+buy_total
-    after_sell_crypto=max(0,crypto-sale_total)
-    bought={x['token']:x['value'] for x in buy_preview}
-    buy_weights={r['token']:(r['value']+bought.get(r['token'],0.))/after_buy_crypto if after_buy_crypto else 0 for r in rows}
-    sell_weights={r['token']:(r['value']-sold_by_token.get(r['token'],0.))/after_sell_crypto if after_sell_crypto else 0 for r in rows}
-    return {'generated_at':observed,'snapshot_note':d['note'],'status_badge':market_source()+' MCP + Sheets PUBLICADO',
-      'read_only': read_only,
-      'current':{'P':p,'cash':cash,'crypto':crypto,'floor':floor,'gap':gap,'excess':excess,
-                 'liquidity_venues':liquidity_by_venue(g.kairos_state['snapshot']['liquidity_venues_USDT'],cash),'liquidity_allocation':liquidity_allocation(cash,trading,reserves['balancer_allocated'] or 0.),'reserve':reserve,'reserve_caps':reserves.get('reserve_caps'),'liquidity_reserves':reserves,'current_cash_capacity':current_cash_capacity,'projected_cash_capacity':projected_cash_capacity,'reserve_nominal':reserve_nominal,'residual_after_bags':residual_after_bags,'operational_25':operational_25,'c1':c1,'c2':c2,'trading':trading,
-                 'operating':d['usdt_operating'],'buy_ceiling':theoretical_ceiling},
-      'metrics':[
-        {'label':'USDT físico','value':fmt_money(cash),'help':f"{cash/p*100:.1f}% del patrimonio" if p else '', 'tone':'primary'},
-        {'label':'Meta estructural USDT','value':fmt_money(floor),'help':'Protección de liquidez','tone':'neutral'},
-        {'label':'Reserva Balancer asignada','value':fmt_money(reserve),'help':'Porcentaje publicado de liquidez, limitado por el tope del portafolio Spot','tone':'warn'},
-        {'label':'Reserva Trading','value':fmt_money(trading),'help':'Reserva separada Quantfury; incluida en USDT físico','tone':'primary'}],
-      'custody_comparison':custody_comparison,
-      'buys':buy_preview,'sells':sale_preview,'buy_total':buy_total,'sell_total':sale_total,
-      'buy_with_sales':buy_with_sales, 'buy_total_after_sales':buy_total_after_sales,
-      'post_sale_purchases':post_sale_purchases,
-      'buy_chart':[{'token':r['token'],'actual':r['weight']*100,'post':buy_weights[r['token']]*100,'target':r['target']*100} for r in buy_candidates],
-      'sell_chart':[{'token':r['token'],'actual':r['weight']*100,'post':sell_weights[r['token']]*100,'target':r['target']*100} for r in sell_candidates],
-      'buy_cash_after':cash-buy_total,'sell_cash_after':cash+sale_total,
-      'limitations':('Balancer en modo consulta. El eventual ingreso neto conciliado va a caja común. Usarlo en Balancer requiere autorización.' if read_only else 'La reserva Balancer no asignada en el MASTER tiene capacidad BUY 0 hasta que sea publicada. Compras O2/O4 puede usar todo USDT libre fuera de QF. 05_ORDENES no contiene órdenes activas según MASTER; el libro privado de Exchange no está verificado. Se respetan topes acumulados por Tier y BTC NEVER SELL. Escenarios independientes: ni ventas ni compras son fills.')}
+    return {
+        'generated_at': observed,
+        'snapshot_note': d['note'],
+        'sells': sales,
+        # The orders inbox uses only the current, published reserve for BUY.
+        'buys': allocate_infra_buys(rows, reserve, band),
+        'conditional_buys': buys,
+        'sale_total': sale_total,
+        'reserve': reserve,
+        'budget': budget,
+        'buy_total': buy_total,
+        'remaining_budget': max(0., budget - buy_total),
+        'final_weights': final_weights,
+    }
+
 
 @app.context_processor
 def common_nav():
@@ -2085,7 +2040,6 @@ def pwa_balancer():
 
 @app.route('/mode/<slug>')
 def mode_page(slug):
-    mobile = request.path.startswith('/pwa/')
     if slug == 'resumen':
         return redirect('/')
     mode = MODES_BY_SLUG.get(slug)
@@ -2098,6 +2052,9 @@ def mode_page(slug):
         return render_template('mode.html', mode=mode, payload=None, error=diag['message'], diagnostic=diag, master=APP_VERSION), 503
     try:
         payload = build_mode_payload(slug, dashboard, observed)
+        if slug == 'balancer':
+            template = 'pwa/balancer.html' if request.path.startswith('/pwa/') else 'balancer.html'
+            return render_template(template, master=APP_VERSION, payload=payload)
         if slug == 'ventas':
             override=request.args.get('usdt_pct')
             if override is not None:
@@ -2117,15 +2074,8 @@ def mode_page(slug):
         payload['wave_levels']=published_wave_levels(payload['wave_pivots'])
         payload['confirmed_pivot_count']=sum(1 for rec in payload['wave_pivots'].values()
                for wave in rec['waves'].values() if wave['status']=='CONFIRMADO')
-        if mobile and slug == 'balancer':
-            chart = {r['token']: {'token': r['token'], 'actual': r['weight'] * 100,
-                                 'target': r['target'] * 100}
-                     for r in _active_rows(dashboard['rows'])}
-            for key in ('buy', 'sell'):
-                for row in payload[key + '_chart']:
-                    chart[row['token']][key] = row['post']
-            return render_template('pwa/balancer.html', master=APP_VERSION, payload=payload, chart=chart.values())
-        return render_template('balancer.html' if slug=='balancer' else 'trade_sim.html' if slug in ('compras','ventas') else 'forecast.html' if slug=='forecast' else 'tradingbot.html' if slug=='tradingbot' else 'mode.html', mode=mode, payload=payload, error=None, diagnostic=None, master=APP_VERSION)
+        template = 'trade_sim.html' if slug in ('compras', 'ventas') else 'forecast.html' if slug == 'forecast' else 'tradingbot.html' if slug == 'tradingbot' else 'mode.html'
+        return render_template(template, mode=mode, payload=payload, error=None, diagnostic=None, master=APP_VERSION)
     except HTTPException:
         raise
     except Exception as exc:
@@ -2645,7 +2595,6 @@ def _deployed_asset_status():
         'auth_gate_v2036': ('app.py', ("@app.route('/login'", 'PORTFOLIO_AUTH_REQUIRED', "@app.route('/logout'")),
         'portfolio_layout_v2022': ('templates/portfolio_integral.html', ('data-layout-row="1"','data-layout-row="2"','data-layout-row="3"','data-layout-row="4"')),
         'allocation_legend_v2032': ('templates/portfolio_integral.html', ('data-token-columns=', 'data-allocation-cash="USDT"', 'data-allocation-column=', 'port-alloc-columns')),
-        'balancer_sell_units_v2033': ('templates/balancer.html', ('<th>Unidades</th>', "'{:,.2f}'.format(r.units)", 'data-private="units"')),
         'health_three_tiers_v2030': ('app.py', ("@app.route('/api/health/diagnostics')", 'operational_providers', 'functional_modules')),
         'health_diagnostics_ui_v2030': ('templates/settings.html', ('id="health-deep-panel"', 'id="health-check-all"')),
         'health_diagnostics_js_v2030': ('static/mcp_settings.js', ('/api/health/diagnostics', 'health-check-output')),
@@ -2695,11 +2644,10 @@ def _deployed_asset_status():
         'balancer_wiring_v2026': ('app.py', ('sale_preview=overweight_sell_plan(rows,band)', 'buy_preview=allocate_infra_buys(rows,current_cash_capacity,band)', 'return drift_tone(d,band*target if target is not None else band)', 'def tradingbot_universe():')),
         'sales_optimizer_engine': ('static/sales_optimizer.js', ('function calculate(items,physicalCash,targetPct,bandPp,qf=0,relativeBandPct=null)', 'const stage1=', 'const stage2Amount=', 'TARGET_REACHED', 'CAPACITY_LIMITED')),
         'sales_optimizer_ui': ('templates/trade_sim.html', ('KairosSalesOptimizer.calculate(', 'sell-plan-status', 'sim-body', 'requested_percent')),
+        'balancer_scenario': ('templates/base.html', ('data-balancer-movements', 'data-balancer-weights', 'payload.conditional_buys', 'data-private="units"')),
+        'balancer_scenario_web': ('templates/balancer.html', ('balancer_scenario(payload)',)),
+        'balancer_scenario_pwa': ('templates/pwa/balancer.html', ('balancer_scenario(payload)',)),
         'balancer_custody_engine': ('custody_balancer.py', ('def compare_custody(', "'ideal_nominal'", "'ideal_feasible'", "'transfer_count'")),
-        'balancer_post_sales_component': ('templates/base.html', ('macro balancer_post_sales(payload)', 'data-balancer-post-sales')),
-        'balancer_post_sales_web': ('templates/balancer.html', ('balancer_post_sales(payload)',)),
-        'balancer_post_sales_pwa': ('templates/pwa/balancer.html', ('balancer_post_sales(payload)',)),
-        'balancer_custody_ui': ('templates/balancer.html', ('id="custody-balancer"', 'Movimientos y distribución posterior', 'r.feasible_pct.hodl', 'payload.custody_comparison')), 
         'buy_custom_fibo_ui': ('templates/trade_sim.html', ('id="fibo-split-reset"', 'id="fibo-split-apply"', 'refreshFiboDraft', 'showFiboControls();paint();')),
         'forecast_elliott_table': ('templates/forecast.html', ('Simulación - Ondas Elliott', '<th>O5 (SH3)</th>')),
         'orders_workflow': ('orders_workflow.py', ('def registered_orders(', 'def validate_transition(', 'def write_event(', 'PENDIENTE_CONCILIACION')),
