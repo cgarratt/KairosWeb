@@ -1,0 +1,20 @@
+.order-history { max-width: 90rem; margin-inline: auto; }
+.history-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.history-field { display: grid; gap: .3rem; }
+.history-field label { color: var(--muted); font-weight: 700; }
+.history-filters :is(select, input) {
+  min-height: 2.5rem;
+  padding: .45rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.history-filters .btn { white-space: nowrap; }
+.history-results { margin-top: 1.1rem; }
+.history-scroll { overflow-x: auto; }
+.history-scroll table { font-variant-numeric: tabular-nums; }
+.history-scroll :is(th, td) { vertical-align: middle; white-space: nowrap; }
+.history-scroll small { display: block; margin-top: .2rem; color: var(--muted); }
+.history-scroll .history-id { max-width: 18rem; white-space: normal; overflow-wrap: anywhere; }

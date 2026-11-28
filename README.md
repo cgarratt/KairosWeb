@@ -1,13 +1,15 @@
-# KairosWeb 4.8.28 · PWA v1
+# KairosWeb 4.8.30 · PWA v1
 
 El icono del iPhone abre el Portafolio en `/pwa/`. La PWA incluye Portafolio, Balancer y Órdenes. Forecast se consulta desde la versión web.
 
 - **Balancer** presenta una sección en Web y PWA. La primera tabla muestra ventas SOBRE y compras INFRA financiadas con ingresos brutos simulados y reserva Balancer libre, si existe. La segunda tabla compara el peso actual, meta y peso tras ambas operaciones.
-- En Órdenes Web y PWA, BTC es el token inicial y cambiarlo carga de inmediato P1, P2 y Spot, ordenados de mayor a menor por precio. La PWA presenta cada nivel en una tarjeta táctil. En ventas se muestran solo las extensiones 1.272, 1.618, 2 y 2.618, con un reparto de 100 %. Las compras conservan su cálculo.
+- En Órdenes Web y PWA, BTC es el token inicial y cambiarlo carga de inmediato P1, P2 y Spot, ordenados de mayor a menor por precio. En iPhone, la PWA muestra el nivel, el precio objetivo y el porcentaje del reparto guardado. En ventas se muestran solo las extensiones 1.272, 1.618, 2 y 2.618, con un reparto de 100 %. Las compras conservan su cálculo.
 - Forecast proyecta O1 como CL + Fib × (CH anterior − CL). El 38.2 % es el valor inicial. En el gráfico, el CH anterior aparece antes de CL y se une mediante un tramo punteado. El CH procede del archivo de pivotes y el CL propuesto solo se ajusta a la baja con semanas UTC completas verificadas. Los pivotes protegidos conservan su valor. HYPE usa la referencia anterior de 97.98 USDC con fecha semanal pendiente y ONDO usa 2.145 USDT para la semana del 16 de diciembre de 2024 UTC. Al final figura la Composición Final Post-O5.
 - Órdenes etiqueta el escenario semanal con COMPRAR o VENDER en Web y PWA.
 - Las rutas web anteriores de Compras y Ventas redirigen a Órdenes. Forecast sigue disponible en la Web.
-- **Órdenes** usa una tabla de dos pivotes. Si P2 es menor, muestra objetivos de venta y extensiones al alza con las unidades libres en Exchange. Si P2 es mayor, muestra objetivos de compra y extensiones a la baja con el presupuesto ya asignado al token. El reparto inicial sale del MASTER. Las ediciones son locales y requieren que todos los niveles sumen 100 %.
+- **Órdenes** usa una tabla de dos pivotes. Si P2 es menor, muestra objetivos de venta y extensiones al alza con las unidades libres en Exchange. Si P2 es mayor, muestra objetivos de compra y extensiones a la baja con el presupuesto ya asignado al token. Cada token puede tener un reparto de compra y otro de venta. En Web, el reparto guardado tiene prioridad sobre la referencia general del Master. Aplicar actualiza la simulación local. Guardar publica el reparto del lado que corresponde al tramo semanal en 12_PARAMETROS_KAIROS y requiere sesión administrativa activa e identidad editora de Google Sheets en Render. Todos los niveles deben sumar 100 %. La PWA consulta el reparto guardado y muestra un guion donde todavía no hay uno.
+
+En la Web, **Historial** permite consultar órdenes confirmadas y ejecutadas por token y rango inclusivo de fechas en hora de Lima. Las órdenes sin fecha verificable se muestran sin filtro de fechas.
 
 Configuración está disponible en la Web. Cuando el MASTER desactiva la reserva automática, Objetivos de gestión muestra el estado de Balancer y permite editar los demás objetivos sin publicar parámetros de reserva. En Órdenes, P1 y P2 muestran su fecha UTC.
 
@@ -19,6 +21,6 @@ En Seguimiento del portafolio, Precio Spot aparece justo después de Token.
 
 ## Publicar en Render
 
-1. Copia el contenido del ZIP a la raíz del repositorio conectado a KairosWeb.
+1. Aplica el parche acumulativo sobre la versión 4.8.28 o 4.8.29 en la raíz del repositorio conectado a KairosWeb.
 2. Publica la versión. Render instala las dependencias desde `requirements.txt`.
-3. Comprueba que `/health` muestra 4.8.28 y que puedes iniciar sesión en `/pwa/`.
+3. Comprueba que `/health` muestra 4.8.30 y que puedes iniciar sesión en `/pwa/`.

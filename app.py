@@ -14,7 +14,7 @@ import hmac
 import requests
 from concurrent.futures import ThreadPoolExecutor
 import httpx
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from admin_origin import same_origin_allowed, valid_logout_csrf
@@ -31,13 +31,14 @@ from portfolio_unrealized import summarize_unrealized, portfolio_allocation, cat
 from venue_allocation import cash_from_snapshot, TOKEN_VENUES
 from liquidity_reserves import budgets_from_master
 from orders_inbox import drift_tone, tradingbot_tokens
+from orders_fibo_allocation import OrderAllocationError, published_allocation
 from kairos_sheets_features import (
     unread_alerts, mark_alert_read, mark_all_alerts_read, settings_data, prepare_changes,
     save_changes, homologate_current_snapshot, homologation_readiness, HomologationWorkflowError, SettingsError, _remote_data as _unused_remote_marker
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.28'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.30'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -74,6 +75,7 @@ MODE_DEFS = [
     {'slug':'portafolio','name':'Portafolio','subtitle':'Visión ejecutiva y valoración en BTC','description':'Única página principal: distribución, balance, rentabilidad y custodia.'},
     {'slug':'balancer','name':'Balancer','subtitle':'Rebalanceo y liquidez','description':'Propuestas de rebalanceo, control de piso de liquidez y protección de Core.'},
     {'slug':'ordenes','name':'Órdenes','subtitle':'Compras, ventas y seguimiento','description':'Pivotes semanales, simulación Fibonacci y seguimiento por token.'},
+    {'slug':'historial','name':'Historial','subtitle':'Órdenes confirmadas y ejecutadas','description':'Historial de órdenes por token y fecha.'},
     {'slug':'forecast','name':'Forecast','subtitle':'Cycle Low → O5','description':'Tabla de niveles O2C1–O2C4 y ondas/pivotes proyectados; todo es simulación.'},
 ]
 # Future mode enablement is centralized: disabled modes do not appear in any global nav.
@@ -1826,14 +1828,30 @@ def _pwa_weekly_simulation(token, spot, observed):
     return {**leg, 'warnings': warnings, 'spot': spot, 'spot_observed': observed}
 
 
-def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
-    """Size a two-point simulation with the already allocated token budget."""
-    from forecast_fibo_policy import ForecastAllocationError
-
+def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=(), *, prices_only=False):
+    """Return Fibonacci targets, with allocation data for the web simulation."""
     if not leg or not leg.get('levels'):
         return None
     selling = leg['end']['price'] < leg['start']['price']
+    groups = [('extension', leg['extensions'])] if selling else [
+        ('retroceso', leg['levels']), ('extension', leg['extensions'])]
+    from forecast_fibo_policy import ForecastAllocationError
+
     locked = selling and token == 'BTC'
+    side = 'SELL' if selling else 'BUY'
+    parameters = state.get('parameters', {})
+    rows = [{**level, 'kind': kind} for kind, levels in groups for level in levels]
+    warning = None
+    try:
+        saved = published_allocation(parameters, token, side) if not locked else None
+    except OrderAllocationError as exc:
+        saved, warning = None, str(exc)
+
+    if prices_only:
+        return {'selling': selling, 'locked': locked, 'saved': saved is not None, 'warning': warning,
+                'rows': [{**row, 'weight': saved[index] if saved is not None else None}
+                         for index, row in enumerate(rows)]}
+
     context = (buy or {}).get('weekly_context', {}).get(token, {})
     stage = 'o5' if selling else 'o4' if context.get('mode') == 'O4' else 'o2'
     snapshot = state.get('snapshot', {})
@@ -1857,36 +1875,34 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
                            and item.get('mode') == 'Compras' and item.get('quote_currency') == 'USDT'
                            and item.get('display_status') == 'PROPUESTA')
 
-    warning = None
-    try:
-        weights = (defaults_from_master(state.get('parameters', {}), (stage,), require_published=True)[stage]
-                   if not locked else [0.] * 4)
-    except ForecastAllocationError as exc:
-        weights, warning = None, str(exc)
+    if saved is not None:
+        weights = saved
+    else:
+        try:
+            weights = (defaults_from_master(parameters, (stage,), require_published=True)[stage]
+                       if not locked else [0.] * 4)
+            weights = [weights[index] if index < len(weights) and row['price'] is not None else 0.
+                       for index, row in enumerate(rows)]
+        except ForecastAllocationError as exc:
+            weights = [None] * len(rows)
+            warning = warning or str(exc)
 
-    rows = []
-    groups = [('extension', leg['extensions'])] if selling else [
-        ('retroceso', leg['levels']), ('extension', leg['extensions'])]
-    for kind, levels in groups:
-        for index, level in enumerate(levels):
-            price = level['price']
-            weight = None
-            if weights is not None:
-                if selling or kind == 'retroceso':
-                    weight = weights[index]
-                else:
-                    weight = 0.0
-                if price is None:
-                    weight = 0.0
-            allocation = None if weight is None or base is None else base * weight / 100
-            value = allocation if not selling else (
-                allocation * price if allocation is not None and price is not None else None)
-            rows.append({**level, 'kind': kind, 'weight': weight, 'allocation': allocation, 'value': value})
+    has_unpriced_allocation = False
+    for row, weight in zip(rows, weights):
+        price = row['price']
+        if weight and price is None:
+            has_unpriced_allocation = True
+        allocation = None if weight is None or base is None or (weight and price is None) else base * weight / 100
+        value = allocation
+        if selling and allocation:
+            value = allocation * price
+        row.update(weight=weight, allocation=allocation, value=value)
 
+    total_pct = round(sum(weights), 2) if all(weight is not None for weight in weights) else None
     return {'selling': selling, 'locked': locked, 'base': base, 'stage': stage.upper(),
-            'warning': warning, 'rows': rows,
-            'total_pct': sum(row['weight'] or 0. for row in rows) if weights is not None else None,
-            'total_value': sum(row['value'] or 0. for row in rows) if weights is not None and base is not None else None}
+            'saved': saved is not None, 'warning': warning, 'rows': rows, 'total_pct': total_pct,
+            'total_value': sum(row['value'] or 0. for row in rows)
+            if total_pct is not None and base is not None and not has_unpriced_allocation else None}
 
 
 @app.get('/mode/compras')
@@ -1906,19 +1922,30 @@ def orders_inbox_page():
     balance proposals. All outputs remain phase-1, non-executable.
     """
     requested_token = request.args.get('token', 'BTC').upper()
-    from orders_workflow import registered_orders
-
-    try:
-        records = registered_orders().get('records', [])
-    except Exception as exc:
-        app.logger.error('Orders lifecycle read error class=%s', type(exc).__name__)
-        records = []
-    records = [record for record in records if _cycle_order_allowed(record.get('lado'), record.get('tramo'))]
+    prices_only = request.path.startswith('/pwa/')
     stage='MASTER y Spot MCP'
     try:
         observed,d=load_live_dashboard()  # MUST remain fail-closed.
         d = _active_dashboard(d)
         active_tokens = {row['token'] for row in d['rows']}
+        selected = requested_token if requested_token in active_tokens else 'BTC'
+        selected_row = next((row for row in d['rows'] if row['token'] == selected), None)
+        if prices_only:
+            stage = 'Tramo semanal'
+            leg = _pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None
+            return render_template('orders_web.html', master=APP_VERSION, tokens=sorted(active_tokens),
+                                   selected=selected, selected_row=selected_row, leg=leg,
+                                   plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, prices_only=True),
+                                   prices_only=True)
+
+        from orders_workflow import registered_orders
+
+        try:
+            records = registered_orders().get('records', [])
+        except Exception as exc:
+            app.logger.error('Orders lifecycle read error class=%s', type(exc).__name__)
+            records = []
+        records = [record for record in records if _cycle_order_allowed(record.get('lado'), record.get('tramo'))]
         stage='Balance de portafolio'
         bal=balancer_report(d,observed)
         stage='Estructura semanal MCP'
@@ -1949,13 +1976,13 @@ def orders_inbox_page():
         zero_weight_purchase_states(buy, records)
         classify_purchase_views(buy, inbox['candidates'], records)
         stage = 'Simulación semanal'
-        selected = requested_token if requested_token in active_tokens else 'BTC'
-        selected_row = next((r for r in d['rows'] if r['token'] == selected), None)
         leg = (_pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None)
         return render_template('orders_web.html', master=APP_VERSION, tokens=sorted(active_tokens),
                                selected=selected, selected_row=selected_row, leg=leg,
                                plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, buy, inbox['candidates']),
-                               issue=structural_note)
+                               issue=structural_note, orders_can_save=_admin_authorized(),
+                               orders_csrf=session.get('csrf_token', ''),
+                               orders_snapshot=g.kairos_state.get('control', {}).get('snapshot_id', ''))
     except Exception:
         incident = uuid.uuid4().hex[:10]
         app.logger.exception('Orders inbox DATA_ERROR id=%s stage=%s', incident, stage)
@@ -1968,12 +1995,88 @@ def orders_inbox_page():
         if selected:
             try:
                 leg = _pwa_weekly_simulation(selected, None, None)
-                plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state)
+                plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state, prices_only=prices_only)
             except Exception:
                 app.logger.exception('Orders weekly reference unavailable id=%s', incident)
         return render_template('orders_web.html', master=APP_VERSION, tokens=tokens,
-                               selected=selected, leg=leg, plan=plan, error_id=incident,
+                               selected=selected, leg=leg, plan=plan, error_id=incident, prices_only=prices_only,
                                issue='No se pudo actualizar ' + stage + '.'), 503
+
+
+@app.get('/mode/historial')
+def order_history_page():
+    from order_history import build_order_history, history_token
+    from orders_workflow import registered_orders
+
+    token = history_token(request.args.get('token', ''))
+    start = request.args.get('desde', '')
+    end = request.args.get('hasta', '')
+    filters = {'token': token, 'desde': start, 'hasta': end}
+    tokens = {history_token(item) for item in g.kairos_state['tokens']}
+    issue = None
+    status = 200
+    rows = []
+    undated = 0
+    try:
+        start_date = date.fromisoformat(start) if start else None
+        end_date = date.fromisoformat(end) if end else None
+        if (start_date and start_date.isoformat() != start) or (end_date and end_date.isoformat() != end):
+            raise ValueError('Expected YYYY-MM-DD')
+        if start_date and end_date and start_date > end_date:
+            issue = 'La fecha Desde debe ser anterior o igual a Hasta.'
+    except ValueError:
+        issue = 'Selecciona fechas válidas.'
+    if issue:
+        status = 400
+    else:
+        try:
+            history = build_order_history(registered_orders(full_history=True))
+            tokens.update(row['token'] for row in history if row['token'])
+            if token and token not in tokens:
+                issue, status = 'Selecciona un token de la lista.', 400
+            else:
+                for row in history:
+                    if token and row['token'] != token:
+                        continue
+                    occurred = row['date'].date() if row['date'] else None
+                    if occurred is None:
+                        undated += 1
+                        if start_date or end_date:
+                            continue
+                    elif (start_date and occurred < start_date) or (end_date and occurred > end_date):
+                        continue
+                    rows.append(row)
+                rows.sort(key=lambda row: (row['date'] is not None, row['date']), reverse=True)
+        except Exception:
+            incident = uuid.uuid4().hex[:10]
+            app.logger.exception('Order history read failed id=%s', incident)
+            issue, status = f'No se pudo consultar el historial en Google Sheets. ID {incident}.', 503
+
+    return render_template('order_history.html', master=APP_VERSION, tokens=sorted(tokens), filters=filters,
+                           rows=rows, issue=issue, undated=undated), status
+
+
+@app.post('/api/orders/fibonacci-allocation')
+def save_order_fibonacci_allocation():
+    if not _same_origin() or not _admin_authorized() or not _csrf_ok():
+        return jsonify({'reason': 'Activa la sesión administrativa para guardar en el Master.'}), 403
+    if not os.getenv('KAIROS_GOOGLE_WRITER_JSON'):
+        return jsonify({'reason': 'La identidad editora de Google Sheets no está configurada en Render.'}), 503
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({'reason': 'Reparto inválido.'}), 400
+    data = {'section': 'orders_fibo', 'expected_snapshot_id': body.get('expected_snapshot_id'),
+            'evidence': 'Reparto Fibonacci desde Órdenes Web',
+            'entries': [{key: body.get(key) for key in ('token', 'side', 'percentages')}]}
+    try:
+        return jsonify(save_changes(data))
+    except HomologationWorkflowError as exc:
+        return jsonify({'reason': str(exc), 'write_may_have_committed': exc.write_may_have_committed}), 503
+    except SettingsError as exc:
+        return jsonify({'reason': str(exc)}), 409
+    except Exception:
+        app.logger.exception('Orders Fibonacci publication could not be verified')
+        return jsonify({'reason': 'No se pudo verificar el guardado. Recarga Órdenes antes de volver a guardar.'}), 503
 
 
 @app.route('/api/orders/extract-image', methods=['POST'])
@@ -2186,8 +2289,12 @@ def admin_login():
     selected_tab = request.args.get('tab', '')
     if selected_tab not in _SETTINGS_TABS:
         selected_tab = ''
+    orders_token = request.args.get('orders_token', '').upper()
+    orders_token = orders_token if orders_token.isascii() and orders_token.isalnum() and len(orders_token) <= 12 else ''
+    destination = (url_for('orders_inbox_page', token=orders_token) if orders_token
+                   else _settings_destination(selected_tab))
     if request.method == 'GET' and _admin_authorized():
-        return redirect(_settings_destination(selected_tab))
+        return redirect(destination)
     if not app.secret_key or not os.getenv('KAIROS_SETTINGS_ADMIN_KEY'):
         return render_template('admin_login.html',not_configured=True,error='Falta KAIROS_SESSION_SECRET o KAIROS_SETTINGS_ADMIN_KEY en Render.'),503
     if request.method == 'POST':
@@ -2198,11 +2305,11 @@ def admin_login():
         # Rejected submissions must never grant an administrative session.
         if not token_ok:
             return render_template('admin_login.html',error='Sesión de acceso caducada o no disponible. Recarga esta página e inténtalo nuevamente.',
-                                   not_configured=False,login_csrf=session.get('login_csrf', ''),settings_tab=selected_tab),403
+                                   not_configured=False,login_csrf=session.get('login_csrf', ''),settings_tab=selected_tab, orders_token=orders_token),403
         if not _same_origin(csrf_protected_login=True):
             app.logger.warning('Admin login rejected: untrusted origin metadata (no URLs/credentials logged)')
             return render_template('admin_login.html',error='Origen no autorizado. Abre el acceso desde la misma web.',
-                                   not_configured=False,login_csrf=session.get('login_csrf',''),settings_tab=selected_tab),403
+                                   not_configured=False,login_csrf=session.get('login_csrf',''),settings_tab=selected_tab, orders_token=orders_token),403
         # One-use login CSRF: rotate even after a wrong password.
         session.pop('login_csrf',None)
         supplied=request.form.get('admin_key','')
@@ -2213,14 +2320,14 @@ def admin_login():
             session['admin_credential_tag']=_credential_tag('admin')
             session['admin_login_at']=time.time()
             session['csrf_token']=secrets.token_urlsafe(32)
-            return redirect(_settings_destination(selected_tab))
+            return redirect(destination)
         new_csrf=secrets.token_urlsafe(32)
         session['login_csrf']=new_csrf
         return render_template('admin_login.html',error='Clave administrativa incorrecta.',
-                               not_configured=False,login_csrf=new_csrf,settings_tab=selected_tab),403
+                               not_configured=False,login_csrf=new_csrf,settings_tab=selected_tab, orders_token=orders_token),403
     login_csrf=secrets.token_urlsafe(32)
     session['login_csrf']=login_csrf
-    return render_template('admin_login.html',error=None,not_configured=False,login_csrf=login_csrf,settings_tab=selected_tab)
+    return render_template('admin_login.html',error=None,not_configured=False,login_csrf=login_csrf,settings_tab=selected_tab, orders_token=orders_token)
 
 
 @app.route('/admin/logout',methods=['POST'])

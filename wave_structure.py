@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from math import isfinite
 
 BUY_RATIOS=(.382,.5,.618,.786)
+BUY_EXTENSION_RATIOS=(1.272,1.618,2.618,3.618,4.618)
 SELL_RATIOS=(1.272,1.618,2.,2.618)
 WAVE_REQUIREMENTS={"O2":("CL","O1"),"O3":("CL","O1","O2"),
                    "O4":("O2","O3"),"O5":("O2","O3","O4")}

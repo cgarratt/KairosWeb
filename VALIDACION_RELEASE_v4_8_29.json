@@ -1,0 +1,15 @@
+{
+  "version": "4.8.29",
+  "base": "4.8.28",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Validación de porcentajes por nivel y de la suma de 100 % en servidor y navegador.",
+    "Escritura en lote simulada con auditoría, ampliación de filas, relectura y rechazo de revisiones antiguas.",
+    "Aislamiento entre tokens y lados, y preservación de saldos, pivotes y asignaciones base de Forecast.",
+    "PWA sin controles de edición ni datos de asignación monetaria. Precios y repartos coinciden con Web.",
+    "Selector automático y tabla sin desplazamiento horizontal en Chromium con emulación de iPhone 13.",
+    "Ruta /health con versión 4.8.29 en local."
+  ],
+  "master_production_write_tested": false,
+  "deployed": false
+}

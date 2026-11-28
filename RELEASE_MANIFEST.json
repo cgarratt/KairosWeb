@@ -1,15 +1,15 @@
 {
   "product": "KairosWeb",
-  "version": "4.8.28",
-  "base": "4.8.27",
+  "version": "4.8.30",
+  "base": "4.8.28",
   "status": "SOURCE_RELEASE",
   "deployed": false,
   "github_published": false,
-  "master_modified": true,
+  "master_modified": false,
   "schema_version": "5.0.0",
-  "validation": "VALIDACION_RELEASE_v4_8_28.json",
-  "scope": "ORDERS_PWA_IPHONE_AND_SELL_FIB_LEVELS",
-  "web_compatible": "4.8.28",
+  "validation": "VALIDACION_RELEASE_v4_8_30.json",
+  "scope": "WEB_ORDER_HISTORY_AND_CUMULATIVE_ORDERS_4_8_29",
+  "web_compatible": "4.8.30",
   "gpt_compatible": "1.3.22",
   "release_notes": "README.md"
 }

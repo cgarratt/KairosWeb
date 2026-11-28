@@ -22,12 +22,20 @@
     const fields=[...panel.querySelectorAll('[data-pct]')];
     const apply=panel.querySelector('[data-apply]');
     const status=panel.querySelector('[data-status]');
+    const save=panel.querySelector('[data-save]');
+    const saveStatus=panel.querySelector('[data-save-status]');
+    let saving=false;
     const base=panel.dataset.base === '' ? null : Number(panel.dataset.base);
     const selling=panel.dataset.side==='sell';
 
     function validate() {
       const sum=percentageSum(fields);
-      apply.disabled=sum!==10000;
+      apply.disabled=sum!==10000 || saving;
+      if (save) {
+        const unchanged=panel.dataset.saved==='true' &&
+          fields.every(field=>field.valueAsNumber===Number(field.defaultValue));
+        save.disabled=apply.disabled || unchanged;
+      }
       status.dataset.invalid=String(apply.disabled);
       status.textContent=sum===null?'Completa cada porcentaje con un valor de 0 a 100 (hasta dos decimales).':
         'Total de la columna: '+units.format(sum/100)+' %.'+(apply.disabled?' Debe sumar 100 % para aplicar.':' Listo para aplicar.');
@@ -39,15 +47,19 @@
         return;
       }
       let total=0;
+      let hasUnpricedAllocation=false;
       for (const field of fields) {
         const row=field.closest('tr');
+        const unpriced=row.dataset.price==='' && field.valueAsNumber>0;
         const amounts=amountFor(base, field.valueAsNumber, Number(row.dataset.price), selling);
-        if (selling) row.querySelector('[data-qty]').textContent=units.format(amounts.allocation);
-        row.querySelector('[data-value]').textContent=money.format(amounts.value);
-        total+=amounts.value;
+        if (selling) row.querySelector('[data-qty]').textContent=unpriced?'N/D':units.format(amounts.allocation);
+        row.querySelector('[data-value]').textContent=unpriced?'N/D':money.format(amounts.value);
+        if (unpriced) hasUnpricedAllocation=true;
+        else total+=amounts.value;
       }
-      panel.querySelector('[data-total-value]').textContent=money.format(total);
-      status.textContent='Reparto aplicado · 100 %.';
+      panel.querySelector('[data-total-value]').textContent=hasUnpricedAllocation?'N/D':money.format(total);
+      status.textContent=hasUnpricedAllocation?'Reparto aplicado · Hay niveles con porcentaje y sin precio objetivo.':
+        'Reparto aplicado · 100 %.';
     }
     for (const field of fields) {
       field.hidden=false;
@@ -59,7 +71,48 @@
     apply.addEventListener('click',()=>{if(validate())updateAmounts();});
     panel.querySelector('[data-reset]').addEventListener('click',()=>{
       for(const field of fields)field.value=field.defaultValue;
+      saveStatus.textContent='';
       if(validate())updateAmounts();
+    });
+    if (save) save.addEventListener('click', async () => {
+      if (!validate() || save.disabled) return;
+      const percentages=fields.map(field=>field.valueAsNumber);
+      const reset=panel.querySelector('[data-reset]');
+      saving=true;
+      reset.disabled=true;
+      fields.forEach(field=>{field.disabled=true;});
+      validate();
+      saveStatus.textContent='Guardando y verificando en el Master…';
+      let message;
+      let saved=false;
+      try {
+        const response=await fetch(panel.dataset.saveUrl,{
+          method:'POST',
+          headers:{'Content-Type':'application/json','X-Kairos-Csrf':panel.dataset.csrf},
+          body:JSON.stringify({token:panel.dataset.token,side:selling?'SELL':'BUY',
+            expected_snapshot_id:panel.dataset.snapshot,percentages})
+        });
+        const result=await response.json();
+        if (!response.ok || result.status!=='OK') {
+          message=result.reason || 'El Master no confirmó el guardado. Recarga Órdenes.';
+        } else {
+          panel.dataset.snapshot=result.snapshot_id;
+          panel.dataset.saved='true';
+          fields.forEach((field,index)=>{field.defaultValue=percentages[index].toFixed(2);});
+          panel.closest('.orders-fibonacci').querySelector('[data-allocation-source]').textContent=
+            'Reparto del token guardado en el Master';
+          saved=true;
+          message='Reparto guardado en el Master.';
+        }
+      } catch {
+        message='No se pudo verificar el guardado. Recarga Órdenes antes de volver a guardar.';
+      } finally {
+        saving=false;
+        reset.disabled=false;
+        fields.forEach(field=>{field.disabled=false;});
+        if (validate() && saved) updateAmounts();
+        saveStatus.textContent=message;
+      }
     });
     validate();
   }

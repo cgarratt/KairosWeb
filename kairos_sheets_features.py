@@ -21,6 +21,7 @@ from google_sheets_master import (SHEET_ID_DEFAULT, SHEETS, SheetDataError, pars
     HOMOLOGATION_HEADERS, HOMOLOGATION_HISTORY_RANGE, homologation_certificate)
 from wave_pivots import WAVES, PRICE_COLS, DATE_COLS, STATE_COLS, HEADERS, wave_row, date_iso, WavePivotError, CL_STATUS_COL, CL_STATES, PIVOT_STATES, normalized_status
 from cl_validation import verify_review
+from orders_fibo_allocation import OrderAllocationError, parameter_key, validate_allocation
 
 SPREADSHEET_HOST = "https://sheets.googleapis.com/v4/spreadsheets"
 INBOX_SHEETS = {
@@ -50,7 +51,7 @@ GOAL_LIQ_KEYS = {
 }
 GOAL_LIQ_DRAFT = {'usdt':0.70,'balancer':0.20,'trading':0.10}
 
-VALID_CATEGORIES = frozenset(('units','targets','tier_custody','liquidity','capital_targets','parameters','pivots','portfolio_goals'))
+VALID_CATEGORIES = frozenset(('units','targets','tier_custody','liquidity','capital_targets','parameters','pivots','portfolio_goals','orders_fibo'))
 
 
 class SettingsError(ValueError):
@@ -631,8 +632,7 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
             try:row=_find_row(b,'parameters',key,column=1)
             except SettingsError:
                 row=len(b[SHEETS['parameters']])
-                last_row=int(re.search(r'[A-Z]+(\d+)$',SHEETS['parameters']).group(1))
-                if row+4>last_row:raise SettingsError('Sin espacio para umbral Balancer')
+                if row+4>230:raise SettingsError('Sin espacio para umbral Balancer')
                 metadata=['LIQUIDEZ',key,value,'number','fraction_portfolio','APROBADO',
                           'BALANCER','KairosWeb Settings · '+evidence.strip()[:100],
                           'Si (liquidez total - QF) / P < umbral: reserva Balancer 0. Antes de reservas/compromisos; sin cancelarlos.', 'ALTA']
@@ -687,8 +687,7 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
             try:row=_find_row(b,'parameters',key,column=1)
             except SettingsError:
                 row=len(b[SHEETS['parameters']])
-                last_row=int(re.search(r'[A-Z]+(\d+)$',SHEETS['parameters']).group(1))
-                if row+4>last_row:raise SettingsError('Sin espacio en el rango de lectura de 12_PARAMETROS_KAIROS')
+                if row+4>230:raise SettingsError('Sin espacio en el rango de lectura de 12_PARAMETROS_KAIROS')
                 metadata=['GESTION_PORTAFOLIO',key,value,'number','fraction_liquidity',
                           'APROBADO','PLANIFICACION','KairosWeb Settings · '+evidence.strip()[:100],
                           'Porcentaje objetivo de liquidez; NO acredita reservas ni altera reglas de ejecución.', 'ALTA']
@@ -841,6 +840,38 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
                   for segment in CAPITAL_TARGET_SEGMENTS)
         if abs(total-capital)>.02:
             raise SettingsError('08_INTEGRAL: HODL + Core, Exchange, Liquidez y Trading deben sumar 100% del capital histórico; ajusta otros segmentos para compensar')
+    elif category=='orders_fibo':
+        if len(entries) != 1:
+            raise SettingsError('Guarda un reparto por token y lado a la vez.')
+        entry = entries[0]
+        token, side = entry.get('token'), entry.get('side')
+        if not isinstance(token, str) or side not in ('BUY', 'SELL'):
+            raise SettingsError('Token o lado inválido.')
+        sheet_token = 'PUMPFUN' if token == 'PUMP' else token
+        if sheet_token not in positions or _get(b, 'positions', positions[sheet_token], 2) == 'RETIRADO':
+            raise SettingsError('El token no está activo.')
+        if token == 'PUMPFUN' or (token == 'BTC' and side == 'SELL'):
+            raise SettingsError('Token o lado no permitido.')
+        try:
+            allocation = validate_allocation(entry.get('percentages'), side)
+        except OrderAllocationError as exc:
+            raise SettingsError(str(exc)) from exc
+        key = parameter_key(token, side)
+        value = json.dumps(allocation, separators=(',', ':'))
+        try:
+            row = _find_row(b, 'parameters', key, column=1)
+        except SettingsError:
+            row = len(b[SHEETS['parameters']])
+            metadata = ['ORDENES', key, value, 'string', '%', 'APROBADO_SIMULACION',
+                        'SIMULACION', 'KairosWeb Órdenes · ' + evidence.strip()[:95],
+                        'Reparto Fibonacci por token y lado, versión 1.', 'ALTA']
+            for col, item in enumerate(metadata):
+                change('parameters', row, col, item)
+        else:
+            source = 'KairosWeb Órdenes · ' + evidence.strip()[:95]
+            for col, item in ((2, value), (5, 'APROBADO_SIMULACION'), (7, source)):
+                if _get(b, 'parameters', row, col) != item:
+                    change('parameters', row, col, item)
     elif category=='parameters':
         for x in entries:
             key=x.get('key')
@@ -850,7 +881,7 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
             except SettingsError:
                 if key=='DRIFT_BAND_RELATIVE_PCT':
                     row=len(b[SHEETS['parameters']])
-                    if row>=int(re.search(r'[A-Z]+(\d+)$',SHEETS['parameters']).group(1))-3:raise SettingsError('Sin espacio para tolerancia')
+                    if row+4>230:raise SettingsError('Sin espacio para tolerancia')
                     metadata=['COMPOSICION',key,10.,'number','% relativo al peso objetivo','APROBADO','TODOS','Aprobación usuario · tolerancia relativa 10%', 'INFRA < -tolerancia%; SOBRE > +tolerancia%; NEUTRAL incluye límites. (peso/meta-1)*100.', 'ALTA']
                     # Value/evidence are finalized below; enqueue each cell once.
                     for col,val in enumerate(metadata):
@@ -1133,6 +1164,8 @@ def save_changes(data):
         if not writes:raise SettingsError('No hay cambios')
         new_snapshot='KAIROS-'+now.strftime('%Y%m%dT%H%M%SZ')+'-WEB'
         oldid=current['control']['snapshot_id']
+        if category == 'orders_fibo':
+            new_snapshot = 'KAIROS-' + now.strftime('%Y%m%dT%H%M%S%fZ') + '-WEB'
         sheetids=_sheet_ids()
         needed={SHEETS[k].split('!')[0].strip("'") for k,_,_,_ in writes}
         needed.update(('01_CONTROL','10_HISTORIAL','18_SETTINGS_AUDITORIA'))
@@ -1140,6 +1173,18 @@ def save_changes(data):
         requests=[]
         ledger_requests,homologation_sid=_homologation_sheet_requests(sheetids)
         requests.extend(ledger_requests)
+        if category == 'orders_fibo':
+            last_row = max(row + 4 for _, row, _, _ in writes)
+            meta = _api('GET', '', params={'fields': 'sheets(properties(sheetId,gridProperties(rowCount)))'})
+            parameter_sid = sheetids['12_PARAMETROS_KAIROS']
+            parameter_properties = next((item['properties'] for item in meta.get('sheets', [])
+                                         if item.get('properties', {}).get('sheetId') == parameter_sid), {})
+            row_count = parameter_properties.get('gridProperties', {}).get('rowCount')
+            if not isinstance(row_count, int):
+                raise SettingsError('No se pudo verificar la capacidad de 12_PARAMETROS_KAIROS.')
+            if last_row > row_count:
+                requests.append({'appendDimension': {'sheetId': parameter_sid, 'dimension': 'ROWS',
+                                                     'length': last_row - row_count}})
         # AA is an optional CL status column. Expand atomically with the first
         # authorized pivot publication; never change Google Sheets on a GET.
         if any(name=='pivots' and col>=26 for name,row,col,value in writes):
@@ -1208,7 +1253,7 @@ def save_changes(data):
             raise HomologationWorkflowError('HOM_PUBLICATION_UNVERIFIED','POST_PUBLISH_CHECK',
                 'Publicación posiblemente aplicada pero homologación no visible como CURRENT. Verifica 01_CONTROL y hoja 25 antes de reintentar.',
                 write_may_have_committed=True)
-        if category=='portfolio_goals':
+        if category in ('portfolio_goals', 'orders_fibo'):
             # Re-read persisted cells, not only publication metadata. A current
             # certificate cannot prove that every requested percentage persisted.
             persisted=_remote_data()
@@ -1220,7 +1265,9 @@ def save_changes(data):
                 for name,row,col,value in writes
                 for actual in [_get(persisted,name,row,col)])
             if mismatch:
-                raise HomologationWorkflowError('HOM_GOALS_UNVERIFIED','POST_PUBLISH_GOALS',
+                code, phase = (('HOM_GOALS_UNVERIFIED', 'POST_PUBLISH_GOALS') if category == 'portfolio_goals'
+                               else ('HOM_ORDERS_UNVERIFIED', 'POST_PUBLISH_ORDERS'))
+                raise HomologationWorkflowError(code, phase,
                     'Google aceptó la publicación, pero la relectura no coincide con los porcentajes solicitados. Verifica MASTER antes de reintentar.',
                     write_may_have_committed=True)
         return {'status':'OK','snapshot_id':new_snapshot,'previous_snapshot_id':oldid,'section':category,

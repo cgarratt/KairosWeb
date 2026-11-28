@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Kairos · Historial{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='order_history.css', v=master) }}">
+{% endblock %}
+{% block content %}
+<main class="order-history">
+  <section class="panel" aria-labelledby="history-title">
+    <h2 id="history-title">Historial</h2>
+    <p class="sub">Órdenes confirmadas y ejecutadas. Fechas en hora de Lima.</p>
+    <form class="history-filters" method="get" action="{{ url_for('order_history_page') }}">
+      <div class="history-field">
+        <label for="history-token">Token</label>
+        <select id="history-token" name="token">
+          <option value="">Todos</option>
+          {% for token in tokens %}<option value="{{ token }}"{% if filters.token == token %} selected{% endif %}>{{ token }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="history-field">
+        <label for="history-from">Desde</label>
+        <input id="history-from" type="date" name="desde" value="{{ filters.desde }}">
+      </div>
+      <div class="history-field">
+        <label for="history-to">Hasta</label>
+        <input id="history-to" type="date" name="hasta" value="{{ filters.hasta }}">
+      </div>
+      <button class="btn primary" type="submit">Filtrar</button>
+      {% if filters.token or filters.desde or filters.hasta %}<a class="btn" href="{{ url_for('order_history_page') }}">Limpiar</a>{% endif %}
+    </form>
+    {% if issue %}
+    <p class="sub" role="alert">{{ issue }}</p>
+    {% else %}
+      <p class="sub history-results">{{ rows|length }} {{ 'orden' if rows|length == 1 else 'órdenes' }}{% if undated and (filters.desde or filters.hasta) %} · {{ undated }} sin fecha fuera del filtro{% endif %}</p>
+      {% if rows %}
+      <div class="history-scroll" tabindex="0" role="region" aria-label="Tabla de órdenes">
+        <table data-sort-disabled="true" aria-label="Órdenes confirmadas y ejecutadas">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th><th scope="col">Token</th><th scope="col">Lado</th>
+              <th scope="col">Estado</th><th scope="col">Unidades</th><th scope="col">Exchange</th>
+              <th scope="col">Tramo</th><th scope="col">ID de orden</th><th scope="col">Registro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td>{% if row.date %}<time datetime="{{ row.date.isoformat() }}">{{ row.date.strftime('%d/%m/%Y %H:%M') }}</time><small>{{ row.date_label }}</small>{% else %}Sin fecha{% endif %}</td>
+              <th scope="row">{{ row.token }}</th>
+              <td>{{ 'Compra' if row.side == 'BUY' else 'Venta' if row.side == 'SELL' else '—' }}</td>
+              <td>
+                <span class="badge {{ 'ok' if row.status == 'EJECUTADA' else '' }}">{{ 'Ejecutada' if row.status == 'EJECUTADA' else 'Confirmada' }}</span>
+                {% if row.status == 'EJECUTADA' %}<small>{{ 'Conciliada' if row.reconciled else 'Conciliación pendiente' }}</small>{% endif %}
+              </td>
+              <td data-private="units">{{ row.quantity if row.quantity is number else '—' }}</td>
+              <td>{{ row.venue or '—' }}</td><td>{{ row.stage or '—' }}</td>
+              <td class="history-id">{{ row.id or '—' }}</td><td>{{ row.source }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p>No hay órdenes para los filtros seleccionados.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,13 @@
+{
+  "version": "4.8.30",
+  "base": "4.8.28",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Historial Web para confirmadas y ejecutadas, sin propuestas, parciales ni estados sin compromiso.",
+    "Registros de gestión y contables unidos por Exchange e ID. Estados y conciliación diferenciados.",
+    "Filtros inclusivos, zona America/Lima, tratamiento de fechas ausentes, errores de lectura y autenticación.",
+    "Navegación, filtros y limpieza en Chromium. PWA sin Historial.",
+    "Regresión de Órdenes Web y PWA de la 4.8.29."
+  ],
+  "deployed": false
+}
