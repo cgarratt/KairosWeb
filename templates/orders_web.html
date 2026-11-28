@@ -16,23 +16,23 @@
 <section class="orders-levels">
   <h4>{{ title }}</h4>
   <div class="orders-table-scroll">
-    <table data-sort-disabled="true" aria-label="{{ title }}">
-      <thead>
-        <tr>
-          <th scope="col">Nivel</th>
-          <th scope="col">Objetivo <small>{{ currency }}</small></th>
-          <th scope="col">Reparto</th>
-          {% if plan.selling %}<th scope="col">Unidades</th>{% endif %}
-          <th scope="col">{{ 'Ingreso bruto' if plan.selling else 'Presupuesto' }} <small>{{ currency }}</small></th>
+    <table data-sort-disabled="true" role="table" aria-label="{{ title }}">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Nivel</th>
+          <th scope="col" role="columnheader">Objetivo <small>{{ currency }}</small></th>
+          <th scope="col" role="columnheader">Reparto</th>
+          {% if plan.selling %}<th scope="col" role="columnheader">Unidades</th>{% endif %}
+          <th scope="col" role="columnheader">{{ 'Ingreso bruto' if plan.selling else 'Presupuesto' }} <small>{{ currency }}</small></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
       {% for row in plan.rows if row.kind == kind %}
         {% set label = (number(row.percent, 1) ~ '%') if kind == 'retroceso' else number(row.percent / 100, 3) %}
-        <tr data-price="{{ row.price if row.price is not none else '' }}">
-          <th scope="row">{{ label }}</th>
-          <td>{{ number(row.price, 8, 2) }}</td>
-          <td>
+        <tr role="row" data-price="{{ row.price if row.price is not none else '' }}">
+          <th scope="row" role="rowheader">{{ label }}</th>
+          <td role="cell"><span class="orders-cell-label" aria-hidden="true">Objetivo · {{ currency }}</span>{{ number(row.price, 8, 2) }}</td>
+          <td role="cell"><span class="orders-cell-label" aria-hidden="true">Reparto</span>
             <div class="orders-share">
               <span>{{ number(row.weight, 2) }}{% if row.weight is not none %}%{% endif %}</span>
               {% if not plan.locked and row.weight is not none and row.price is not none %}
@@ -41,8 +41,8 @@
               {% endif %}
             </div>
           </td>
-          {% if plan.selling %}<td data-qty data-private="units">{{ number(row.allocation if plan.total_pct == 100 or plan.locked else none) }}</td>{% endif %}
-          <td data-value data-private="money">{{ number(row.value if plan.total_pct == 100 or plan.locked else none, 2, 2) }}</td>
+          {% if plan.selling %}<td role="cell"><span class="orders-cell-label" aria-hidden="true">Unidades</span><span data-qty data-private="units">{{ number(row.allocation if plan.total_pct == 100 or plan.locked else none) }}</span></td>{% endif %}
+          <td role="cell"><span class="orders-cell-label" aria-hidden="true">{{ 'Ingreso bruto' if plan.selling else 'Presupuesto' }} · {{ currency }}</span><span data-value data-private="money">{{ number(row.value if plan.total_pct == 100 or plan.locked else none, 2, 2) }}</span></td>
         </tr>
       {% endfor %}
       </tbody>
@@ -52,7 +52,7 @@
 {% endmacro %}
 
 {% block content %}
-<main class="orders-web">
+<main class="orders-web{% if request.path.startswith('/pwa/') %} pwa-content{% endif %}">
   <div class="orders-heading">
     <h2>Órdenes</h2>
     <form method="get" action="{{ request.path }}">
@@ -106,7 +106,7 @@
     {% if plan.base is none %}<p class="sub">Base de asignación no disponible para este escenario.</p>{% endif %}
     <div data-editor data-base="{{ plan.base if plan.base is not none else '' }}" data-side="{{ 'sell' if plan.selling else 'buy' }}">
       <div class="orders-fibo-grid">
-        {{ level_table('retroceso', 'Retrocesos', plan, leg.currency) }}
+        {% if not plan.selling %}{{ level_table('retroceso', 'Retrocesos', plan, leg.currency) }}{% endif %}
         {{ level_table('extension', 'Extensiones al alza' if plan.selling else 'Extensiones a la baja', plan, leg.currency) }}
       </div>
       <div class="orders-totals">

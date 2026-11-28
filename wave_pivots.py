@@ -179,7 +179,7 @@ def closed_days_after(history, anchor_day, today, source, token):
 
 def weekly_retracement(points, days, spot, observed, token, source):
     """Build read-only two-point retracements and extensions."""
-    from wave_structure import BUY_RATIOS
+    from wave_structure import BUY_RATIOS, SELL_RATIOS
 
     result = {'pivots': points, 'levels': [], 'extensions': [], 'breakout': None,
               'currency': 'USDC' if token == 'HYPE' else 'USDT'}
@@ -229,6 +229,7 @@ def weekly_retracement(points, days, spot, observed, token, source):
         return output
 
     distance = end['price'] - start['price']
+    extension_ratios = SELL_RATIOS if distance < 0 else (1.272, 1.618, 2.618, 3.618, 4.618)
     result.update(start=start, end=end, levels=levels(BUY_RATIOS, end['price'], -distance),
-                  extensions=levels((1.272, 1.618, 2.618, 3.618, 4.618), end['price'], -distance))
+                  extensions=levels(extension_ratios, end['price'], -distance))
     return result

@@ -37,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.27'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.28'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1865,14 +1865,14 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
         weights, warning = None, str(exc)
 
     rows = []
-    for kind, levels in (('retroceso', leg['levels']), ('extension', leg['extensions'])):
+    groups = [('extension', leg['extensions'])] if selling else [
+        ('retroceso', leg['levels']), ('extension', leg['extensions'])]
+    for kind, levels in groups:
         for index, level in enumerate(levels):
             price = level['price']
             weight = None
             if weights is not None:
-                if selling and kind == 'extension' and index > 0:
-                    weight = weights[index - 1]
-                elif not selling and kind == 'retroceso':
+                if selling or kind == 'retroceso':
                     weight = weights[index]
                 else:
                     weight = 0.0
@@ -1906,18 +1906,14 @@ def orders_inbox_page():
     balance proposals. All outputs remain phase-1, non-executable.
     """
     requested_token = request.args.get('token', 'BTC').upper()
-    mobile = request.path.startswith('/pwa/')
-    template = 'pwa/orders.html' if mobile else 'orders_web.html'
     from orders_workflow import registered_orders
-    stage='Registro de órdenes'
+
     try:
-        managed_orders=registered_orders()
+        records = registered_orders().get('records', [])
     except Exception as exc:
-        app.logger.error('Orders lifecycle read error class=%s',type(exc).__name__)
-        managed_orders={'records':[],'historical':[],'ledger_present':False,'error':'No se pudo leer el registro de órdenes; no se admitirán cambios.'}
-    # Preserve all ledger records in Sheets; only expose cycle orders in this view.
-    managed_orders['records']=[r for r in managed_orders.get('records',[])
-                               if _cycle_order_allowed(r.get('lado'),r.get('tramo'))]
+        app.logger.error('Orders lifecycle read error class=%s', type(exc).__name__)
+        records = []
+    records = [record for record in records if _cycle_order_allowed(record.get('lado'), record.get('tramo'))]
     stage='MASTER y Spot MCP'
     try:
         observed,d=load_live_dashboard()  # MUST remain fail-closed.
@@ -1948,28 +1944,26 @@ def orders_inbox_page():
                                            if token in active_tokens})
         inbox=build_order_inbox(d,buy,bal,wave_levels=wave_levels)
         inbox['candidates']=[x for x in inbox['candidates'] if _cycle_order_allowed(x.get('side'),x.get('stage'))]
-        from orders_inbox import annotate_authorized_coverage
-        annotate_authorized_coverage(inbox['candidates'],managed_orders.get('records',[]))
-        from orders_inbox import zero_weight_purchase_states
-        zero_weight_purchase_states(buy,managed_orders.get('records',[]))
-        from orders_inbox import classify_purchase_views
-        classify_purchase_views(buy,inbox['candidates'],managed_orders.get('records',[]))
+        from orders_inbox import annotate_authorized_coverage, zero_weight_purchase_states, classify_purchase_views
+        annotate_authorized_coverage(inbox['candidates'], records)
+        zero_weight_purchase_states(buy, records)
+        classify_purchase_views(buy, inbox['candidates'], records)
         stage = 'Simulación semanal'
-        selected = requested_token if requested_token in active_tokens else ('' if mobile else 'BTC')
+        selected = requested_token if requested_token in active_tokens else 'BTC'
         selected_row = next((r for r in d['rows'] if r['token'] == selected), None)
         leg = (_pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None)
-        cancelled = [r for r in managed_orders.get('canonical_rows', [])[1:]
-                     if len(r) > 11 and str(r[11]).upper() in ('CANCELLED', 'CANCELED')]
-        return render_template(template, master=APP_VERSION, tokens=sorted(active_tokens),
+        return render_template('orders_web.html', master=APP_VERSION, tokens=sorted(active_tokens),
                                selected=selected, selected_row=selected_row, leg=leg,
                                plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, buy, inbox['candidates']),
-                               candidates=inbox['candidates'], records=managed_orders.get('records', []),
-                               cancelled=cancelled, issue=managed_orders.get('error') or structural_note)
+                               issue=structural_note)
     except Exception:
         incident = uuid.uuid4().hex[:10]
         app.logger.exception('Orders inbox DATA_ERROR id=%s stage=%s', incident, stage)
-        tokens = sorted(g.kairos_state['wave_pivots'])
-        selected = requested_token if requested_token in tokens else ('' if mobile else 'BTC')
+        tokens = sorted(
+            token for token in g.kairos_state['wave_pivots']
+            if g.kairos_state['tiers'].get('PUMPFUN' if token == 'PUMP' else token) != 'RETIRADO'
+        )
+        selected = requested_token if requested_token in tokens else 'BTC'
         leg = plan = None
         if selected:
             try:
@@ -1977,10 +1971,9 @@ def orders_inbox_page():
                 plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state)
             except Exception:
                 app.logger.exception('Orders weekly reference unavailable id=%s', incident)
-        return render_template(template, master=APP_VERSION, tokens=tokens,
-                               selected=selected, leg=leg, plan=plan, candidates=[], cancelled=[],
-                               records=managed_orders.get('records', []), error_id=incident,
-                               issue='No se pudo actualizar ' + stage + '.' + (' El seguimiento muestra los registros disponibles.' if mobile else '')), 503
+        return render_template('orders_web.html', master=APP_VERSION, tokens=tokens,
+                               selected=selected, leg=leg, plan=plan, error_id=incident,
+                               issue='No se pudo actualizar ' + stage + '.'), 503
 
 
 @app.route('/api/orders/extract-image', methods=['POST'])
@@ -2614,7 +2607,6 @@ def _deployed_asset_status():
         'buy_p1p2_policy': ('buy_weekly_policy.py', ('def select_p1_p2_buy_impulse(', 'P1_ADMITIDO_P2_MAXIMO_SEMANAL_POSTERIOR')),
         'orders_web': ('templates/orders_web.html', ('orders-pivot-cards', 'data-editor', 'data-total-value', 'onchange=')),
         'orders_web_style': ('static/orders_web.css', ('.orders-web', '.orders-fibo-grid')),
-        'orders_page': ('templates/pwa/orders.html', ('id="ord-token"', 'Niveles y asignación Fibonacci', 'data-pct', 'Seguimiento')),
         'orders_partial_structural_fallback': ('app.py', ('def orders_inbox_page(', 'Estructura semanal MCP', 'build_order_inbox(d,buy,bal')),
         'orders_engine': ('orders_inbox.py', ('def build_order_inbox(', 'def structural_sell_candidates(', 'def portfolio_candidates(', "'buy_usdt':", "'sell_units':")),
         'orders_filters': ('static/orders_inbox.js', ('function visible(', 'orders-venue', 'orders-tier', 'orders-side', 'orders-token', 'orders-level')), 

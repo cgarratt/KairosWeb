@@ -37,7 +37,8 @@
 <div class="fc-field">
   <label for="{{ id }}">{{ label }}</label>
   <select id="{{ id }}"{% if id == 'o1-choice' %} disabled aria-describedby="o1-status"{% endif %}>
-  {% for ratio, caption in [('0.382','38.2'),('0.5','50'),('0.618','61.8'),('0.786','78.6'),('1','100'),('1.272','127.2'),('1.618','161.8'),('2.618','261.8'),('3.618','361.8')] %}
+  {% set ratios = [('0.382','38.2'),('0.5','50'),('0.618','61.8'),('0.786','78.6'),('1','100'),('1.272','127.2'),('1.618','161.8'),('2.618','261.8'),('3.618','361.8')] if id == 'o1-choice' else [('1.272','127.2'),('1.618','161.8'),('2','200'),('2.618','261.8')] %}
+  {% for ratio, caption in ratios %}
     <option value="{{ ratio }}"{% if ratio == selected %} selected{% endif %}>Fib {{ caption }}%</option>
   {% endfor %}
   </select>
@@ -89,7 +90,7 @@ const fc={{ payload|tojson }};
 const Fibo=window.KairosForecastFibo;
 const weights=fc.forecast_fibo_allocations;
 const o1RatioByToken=new Map();
-const saleLevels={o3:[.382,.5,.618,.786],o5:[.382,.5,.618,.786]};
+const saleLevels={o3:Fibo.SELL_LEVELS,o5:Fibo.SELL_LEVELS};
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const symbols={BTC:'bitcoin-btc',ETH:'ethereum-eth',SOL:'solana-sol',LINK:'chainlink-link',HYPE:'hyperliquid-hype',HBAR:'hedera-hbar',SUI:'sui-sui',ONDO:'ondo-finance-ondo',PUMP:'pump-fun-pump',PLUME:'plume-plume',PEPE:'pepe-pepe',VIRTUAL:'virtual-protocol-virtual'};

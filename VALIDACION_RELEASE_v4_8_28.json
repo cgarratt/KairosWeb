@@ -1,0 +1,14 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "shared_orders_web_pwa",
+    "iphone_13_emulation",
+    "touch_controls_and_no_overflow",
+    "four_sell_levels_and_100_percent_editor",
+    "purchase_retracements_unchanged",
+    "canonical_master_rows_verified_and_audited",
+    "preserved_o5_weights",
+    "health_release_assets"
+  ],
+  "deployed": false
+}

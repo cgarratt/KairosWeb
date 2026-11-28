@@ -7,18 +7,20 @@ No simulation result constitutes an executable order.
 from math import isfinite
 
 LEVELS_BUY=(.382,.5,.618,.786)
-LEVELS_SELL=(1.618,2.618,3.618,4.618)
+from wave_structure import SELL_RATIOS as LEVELS_SELL
 STAGE_KEYS={
     'o2':'FORECAST_O2_FIB_ALLOCATION',
     'o3':'FORECAST_O3_FIB_ALLOCATION',
     'o4':'FORECAST_O4_FIB_ALLOCATION',
     'o5':'FORECAST_O5_FIB_ALLOCATION',
 }
+# The four historical sale-key suffixes identify percentage columns by slot.
+# Labels reflect the current canonical ratios; old keys retain their audit identity.
 TRANCHES={
   'o2':(('382','38.2%'),('500','50%'),('618','61.8%'),('786','78.6%')),
-  'o3':(('1618','1.618'),('2618','2.618'),('3618','3.618'),('4618','4.618')),
+  'o3':(('1618','1.272'),('2618','1.618'),('3618','2'),('4618','2.618')),
   'o4':(('382','38.2%'),('500','50%'),('618','61.8%'),('786','78.6%')),
-  'o5':(('1618','1.618'),('2618','2.618'),('3618','3.618'),('4618','4.618')),
+  'o5':(('1618','1.272'),('2618','1.618'),('3618','2'),('4618','2.618')),
 }
 TRANCHE_KEYS={s:tuple(f'FORECAST_{s.upper()}_FIB_{suffix}_PCT' for suffix,_ in v) for s,v in TRANCHES.items()}
 ALL_TRANCHE_KEYS=frozenset(k for group in TRANCHE_KEYS.values() for k in group)

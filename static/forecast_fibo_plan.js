@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const BUY_LEVELS=[.382,.5,.618,.786];
-  const SELL_LEVELS=[1.618,2.618,3.618,4.618];
+  const SELL_LEVELS=[1.272,1.618,2,2.618];
   const DEFAULTS={o2:[0,60,40,0],o3:[20,20,30,30],o4:[0,60,40,0],o5:[20,20,30,30]};
   function shares(v){
     if(!Array.isArray(v)||v.length!==4||v.some(x=>!Number.isFinite(Number(x))||Number(x)<0||Number(x)>100))throw Error('Se requieren cuatro porcentajes entre 0% y 100%.');

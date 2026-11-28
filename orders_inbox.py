@@ -330,7 +330,7 @@ def structural_sell_candidates(d, buy, wave_levels=None, proximity_pct=1.0):
     """Future-limit SELL objectives from VERIFIED SOURCE ANCHORS only.
 
     O3 and O5 use the published dated 3-point Fibonacci structure. A generic
-    bullish weekly impulse MAY supply independent projections 1.618..4.618,
+    bullish weekly impulse MAY supply independent projections using the four canonical sale ratios,
     explicitly *not* certified Elliott O3/O5. No executable SELL sizing is
     inferred from an unapproved staged liquidation plan.
     """
