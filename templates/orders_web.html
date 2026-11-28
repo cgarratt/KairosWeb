@@ -72,39 +72,19 @@
     {% set spot_label = 'Hyperliquid Spot' if selected == 'HYPE' else spot_source %}
     <section class="panel orders-chart-card" aria-labelledby="orders-pivots-title">
       <header><h3 id="orders-pivots-title">Tramo semanal · {{ selected }}</h3><span>{{ leg.currency }}</span></header>
-      {% if chart %}
-      <div class="orders-chart-plot{% if chart.levels %} orders-chart-with-fibo{% endif %}" data-pivot-chart>
-        <svg class="orders-pivot-chart" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
-          {% for line in chart.levels %}
-          <path class="orders-chart-level {{ line.kind }}" d="M300 {{ line.y }} H423 L450 {{ line.label_y }}"/>
-          {% endfor %}
-          {% if chart.spot is not none %}
-          <line class="orders-spot-line" x1="48" y1="{{ chart.spot }}" x2="442" y2="{{ chart.spot }}"/>
-          {% endif %}
-          {% if chart.pivots|length > 1 %}
-          <line class="orders-pivot-line" x1="100" y1="{{ chart.pivots[0] }}" x2="300" y2="{{ chart.pivots[1] }}"/>
-          {% endif %}
-        </svg>
-        {% for y in chart.pivots %}
-        <span class="orders-chart-point" style="--x:{{ (100 if loop.first else 300) / 6 }}%;--y:{{ y }}%">P{{ loop.index }}</span>
+      {% set levels = [
+        {'label':'P1', 'price':p1.price if p1 else none, 'reference':p1.date[:10] ~ ' UTC' if p1 else ''},
+        {'label':'P2' ~ (' · provisional' if leg.breakout else ''), 'price':p2.price if p2 else none, 'reference':p2.date[:10] ~ ' UTC' if p2 else ''},
+        {'label':'Spot', 'price':spot, 'reference':spot_label if spot is number else 'Cotización no disponible'}
+      ] %}
+      {% set priced = levels | selectattr('price', 'number') | sort(attribute='price', reverse=true) | list %}
+      <dl class="orders-pivot-cards" aria-label="Precios ordenados de mayor a menor">
+        {% for level in priced + (levels | rejectattr('price', 'number') | list) %}
+        <div{% if level.label == 'Spot' %} class="orders-spot"{% endif %}>
+          <dt>{{ level.label }}</dt><dd>{{ number(level.price, 8, 2) }}</dd>
+          {% if level.reference %}<dd class="orders-reference">{{ level.reference }}</dd>{% endif %}
+        </div>
         {% endfor %}
-        {% if chart.spot is not none %}
-        <span class="orders-chart-point orders-chart-spot-point" style="--x:8%;--y:{{ chart.spot }}%">Spot</span>
-        {% endif %}
-        {% for line in chart.levels %}
-        {% set ratio = number(line.percent, 1) ~ '%' if line.kind == 'retroceso' else '×' ~ number(line.percent / 100, 3) %}
-        <span class="orders-chart-label {{ line.kind }}" data-fibo-level="{{ line.kind }}"
-              style="--y:{{ line.label_y }}%"><strong>{{ ratio }}</strong> <span>{{ number(line.price, 8, 2) }}</span></span>
-        {% endfor %}
-      </div>
-      {% if chart.levels %}
-      <p class="orders-chart-legend"><span class="retroceso">Retrocesos</span><span class="extension">Extensiones</span></p>
-      {% endif %}
-      {% endif %}
-      <dl class="orders-pivot-cards">
-        <div><dt>P1</dt><dd>{{ number(p1.price if p1 else none, 8, 2) }}</dd>{% if p1 %}<dd class="orders-reference">{{ p1.date[:10] }} UTC</dd>{% endif %}</div>
-        <div><dt>P2{% if leg.breakout %} · provisional{% endif %}</dt><dd>{{ number(p2.price if p2 else none, 8, 2) }}</dd>{% if p2 %}<dd class="orders-reference">{{ p2.date[:10] }} UTC</dd>{% endif %}</div>
-        <div class="orders-spot"><dt>Spot</dt><dd>{{ number(spot, 8, 2) }}</dd><dd class="orders-reference">{{ spot_label if spot is number else 'Cotización no disponible' }}</dd></div>
       </dl>
       {% if leg.breakout %}<p class="sub">P2 actualizado por ruptura · {{ 'Cotización Spot' if leg.end.from_spot else 'Extremo de vela diaria cerrada' }} · {{ leg.end.source }}.</p>{% endif %}
       {% for warning in leg.warnings %}<p class="sub">{{ warning }}</p>{% endfor %}

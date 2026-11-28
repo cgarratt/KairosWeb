@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "final_composition_is_final_panel",
+    "integral_controls_and_intermediate_sections_removed",
+    "default_values_match_4_8_21",
+    "o1_choice_updates_final_composition",
+    "unavailable_anchors_leave_no_totals",
+    "health_release_assets",
+    "archive_integrity"
+  ],
+  "data": "captured spot, published master and synthetic weekly anchors in Chromium",
+  "patch_compatible_from": "4.8.20",
+  "deployed": false
+}

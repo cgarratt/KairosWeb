@@ -37,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.20'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.22'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1103,7 +1103,8 @@ def _weekly_context_for_positions(slug, rows):
         if slug=='forecast':
             from wave_macro_context import published_forecast_context
             context=published_forecast_context(source_token,pub.get(token,{}))
-            if context is not None:return token,context
+            if context is not None and context['anchors']['O1_status'] in ('VALIDADO', 'CONFIRMADO'):
+                return token,context
         if slug=='compras':
             from buy_weekly_policy import published_buy_impulse
             if published_buy_impulse(pub.get(token,{})) is not None:
@@ -1126,6 +1127,8 @@ def _weekly_context_for_positions(slug, rows):
                 else resolve_weekly_wave_context(source_token,pub.get(token,{}),
                 archive_by_token.get(source_token,{}),data))
         except Exception:
+            if slug == 'forecast' and context is not None:
+                return token,context
             return token,{'status':'MCP_DATA_ERROR','eligible':False,'levels':None,
                 'history':{'status':'DATA_ERROR'},'anchors':None, 'reason':'MCP_REQUERIDO_NO_DISPONIBLE'}
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -1141,7 +1144,8 @@ def _forecast_pivot_rows(rows, weekly_context):
         pivot_rows.append({'token':r['token'],'c1':pair.get('c1'),'c2':pair.get('c2'),
             'ref382':pair.get('ref382'),'ref786':pair.get('ref786'),
             'cycle_low':anchors.get('CL'),'o1':anchors.get('O1'),
-            'o1_date':anchors.get('O1_date'),
+            'o1_date':anchors.get('O1_date'), 'o1_options':ctx.get('o1_options', []),
+            'cl_date':anchors.get('CL_date'),
             'published_cl':w.get('cycle_low'),'published_cl_date':w.get('cl_date'),
             'cl_status':w.get('cl_status','PROPUESTO'),'waves':w.get('waves',{}),
             'anchor_state':ctx.get('status')})
@@ -1870,37 +1874,6 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
             'total_value': sum(row['value'] or 0. for row in rows) if weights is not None and base is not None else None}
 
 
-def _orders_price_chart(leg, spot):
-    """Map the prices already shown in the order tables to one linear scale."""
-    pivots = [leg['start'], leg['end']] if leg.get('breakout') else leg.get('pivots', [])
-    levels = [
-        {**row, 'kind': kind}
-        for kind, key in (('retroceso', 'levels'), ('extension', 'extensions'))
-        for row in leg.get(key, []) if row.get('price') is not None
-    ]
-    prices = [pivot['price'] for pivot in pivots] + [row['price'] for row in levels]
-    if spot is not None:
-        prices.append(spot)
-    if len(prices) < 2:
-        return None
-
-    low, high = min(prices), max(prices)
-
-    def y(price):
-        return 91 - 82 * (price - low) / (high - low) if high > low else 50
-
-    # Reserve room for every label, even when several lines are close together.
-    levels.sort(key=lambda row: row['price'], reverse=True)
-    previous = 0
-    for index, row in enumerate(levels):
-        row['y'] = y(row['price'])
-        last_slot = 95 - 8 * (len(levels) - index - 1)
-        row['label_y'] = min(last_slot, max(row['y'], previous + 8))
-        previous = row['label_y']
-    return {'pivots': [y(pivot['price']) for pivot in pivots],
-            'spot': y(spot) if spot is not None else None, 'levels': levels}
-
-
 @app.get('/mode/compras')
 @app.get('/mode/ventas')
 def legacy_trade_page():
@@ -1972,12 +1945,8 @@ def orders_inbox_page():
         leg = (_pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None)
         cancelled = [r for r in managed_orders.get('canonical_rows', [])[1:]
                      if len(r) > 11 and str(r[11]).upper() in ('CANCELLED', 'CANCELED')]
-        chart = None
-        if not mobile and leg:
-            spot = leg.get('spot') if selected == 'HYPE' else selected_row['price']
-            chart = _orders_price_chart(leg, spot)
         return render_template(template, master=APP_VERSION, tokens=sorted(active_tokens),
-                               selected=selected, selected_row=selected_row, leg=leg, chart=chart,
+                               selected=selected, selected_row=selected_row, leg=leg,
                                plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, buy, inbox['candidates']),
                                candidates=inbox['candidates'], records=managed_orders.get('records', []),
                                cancelled=cancelled, issue=managed_orders.get('error') or structural_note)
@@ -1993,9 +1962,8 @@ def orders_inbox_page():
                 plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state)
             except Exception:
                 app.logger.exception('Orders weekly reference unavailable id=%s', incident)
-        chart = _orders_price_chart(leg, leg.get('spot') if selected == 'HYPE' else None) if leg and not mobile else None
         return render_template(template, master=APP_VERSION, tokens=tokens,
-                               selected=selected, leg=leg, plan=plan, chart=chart, candidates=[], cancelled=[],
+                               selected=selected, leg=leg, plan=plan, candidates=[], cancelled=[],
                                records=managed_orders.get('records', []), error_id=incident,
                                issue='No se pudo actualizar ' + stage + '.' + (' El seguimiento muestra los registros disponibles.' if mobile else '')), 503
 
@@ -2629,7 +2597,7 @@ def _deployed_asset_status():
         'buy_weekly_ui': ('templates/trade_sim.html', ('buy_eligibility', 'requireEligibility')),
         'buy_p1p2_anchors': ('templates/trade_sim.html', ('Maestro de Precios - Retrocesos Fibo', '<th>P1</th><th>P2</th>', 'pivot-anchor-dot')),
         'buy_p1p2_policy': ('buy_weekly_policy.py', ('def select_p1_p2_buy_impulse(', 'P1_ADMITIDO_P2_MAXIMO_SEMANAL_POSTERIOR')),
-        'orders_web': ('templates/orders_web.html', ('data-pivot-chart', 'data-editor', 'data-total-value', 'onchange=')),
+        'orders_web': ('templates/orders_web.html', ('orders-pivot-cards', 'data-editor', 'data-total-value', 'onchange=')),
         'orders_web_style': ('static/orders_web.css', ('.orders-web', '.orders-fibo-grid')),
         'orders_page': ('templates/pwa/orders.html', ('id="ord-token"', 'Niveles y asignación Fibonacci', 'data-pct', 'Seguimiento')),
         'orders_partial_structural_fallback': ('app.py', ('def orders_inbox_page(', 'Estructura semanal MCP', 'build_order_inbox(d,buy,bal')),

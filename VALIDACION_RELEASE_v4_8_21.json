@@ -1,0 +1,14 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "orders_price_card_order_without_chart",
+    "forecast_all_active_tokens_even_without_anchors",
+    "two_latest_compatible_weekly_highs",
+    "reject_invalid_history_source_and_week_gaps",
+    "published_validated_o1_locked",
+    "chromium_chart_and_wave_table_follow_o1_per_token",
+    "health_release_assets"
+  ],
+  "data": "published Master and captured spot with simulated weekly history for O1 alternatives",
+  "deployed": false
+}

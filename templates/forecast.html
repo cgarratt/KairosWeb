@@ -3,9 +3,6 @@
 {% block head %}
 <style>
 .fc-hero{display:flex;gap:18px;align-items:start;justify-content:space-between;flex-wrap:wrap}
-.fc-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.fc-kpi{border:1px solid #dce6f4;border-radius:16px;padding:14px;background:#f7fbff}
-.fc-kpi small{font-size:0.75rem;color:#566a83}.fc-kpi b{font-size:1.3125rem;color:#164d94;display:block;margin:8px 0}
 .fc-controls{display:flex;gap:16px;flex-wrap:wrap;align-items:end;padding:16px;background:#eff5ff;border:1px solid #d1e2f8;border-radius:16px;margin:14px 0}
 .fc-field{flex:1;min-width:140px}.fc-field label{display:block;font-size:0.75rem;font-weight:700;color:#536780;margin-bottom:6px}
 .fc-field select{font-size:0.875rem;padding:9px;width:100%;border-radius:9px;border:1px solid #c9d9eb;background:white;color:#233b5c}
@@ -26,43 +23,17 @@
 .fc-spot-line{stroke:#db8640;stroke-width:2;stroke-dasharray:9 6;vector-effect:non-scaling-stroke}.fc-spot-label{fill:#db8640;font-size:0.75rem;font-weight:800}
 .fc-legend{font-size:0.75rem;color:#536b8a;line-height:1.6}
 .fc-step{color:#2465b5;font-weight:800}.fc-fixed-pivot{font-size:0.6875rem;font-weight:700;color:var(--muted,#566a83);margin-top:3px}
-.fc-stage-config{margin:16px 0;padding:16px;border:1px solid var(--border,#c9d9eb);border-radius:14px}
-.fc-weight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.fc-stage-weights{min-width:0;border:1px solid var(--border,#c9d9eb);border-radius:10px;padding:12px}
-.fc-stage-weights legend{padding:0 8px;font-weight:800}
-.fc-stage-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.fc-stage-levels label{font-size:0.75rem;display:grid;gap:5px}
-.fc-stage-levels input{min-width:0;width:100%;font-size:0.9375rem;border:1px solid #9aaec9;border-radius:8px;padding:8px;background:var(--input-bg,#fff);color:var(--text,#172c47)}
-@media(max-width:1050px){.fc-weight-grid{grid-template-columns:1fr}}
-@media(max-width:560px){.fc-stage-levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fc-deploy-values{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.fc-deploy-values>div{display:grid;gap:3px;min-width:115px}.fc-deploy-values .fc-step{font-size:1.4375rem}.fc-slider{width:100%;accent-color:#266ac6}.wave-value-row{background:#f4f8fe}.wave-value-row td{border-bottom:2px solid #cfdfef}.wave-value-row td:first-child{background:#f4f8fe}
 
-.fc-stage{border-top:5px solid #ccddf3}
-.fc-stage .fc-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.fc-stage .fc-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
-.fc-stage .fc-summary .fc-kpi{min-width:0}
-.fc-stage .fc-chart-key{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0;color:#3b536f;font-size:0.8125rem}
-.fc-stage .fc-chart-key span{display:inline-flex;align-items:center;gap:7px}
-.fc-stage .fc-chart-key i{display:inline-block;width:19px;height:4px;border-radius:3px}
-.fc-stage .fc-no-trades{font-size:0.75rem;color:#6b7792;margin:8px 0}
-.fc-stage .fc-stage-chart{height:auto;aspect-ratio:860/295;min-height:200px;max-height:320px;width:100%;border:1px solid #d8e4f4;border-radius:15px;background:#fbfdff}
-.fc-stage .fc-table-holder{margin-top:18px}
-.fc-stage td.fc-positive{color:#14815f;font-weight:700}
-.fc-stage td.fc-negative{color:#b73f50;font-weight:700}
-.fc-stage td.fc-subdued{color:#6f7d91}
-@media(max-width:950px){.fc-stage .fc-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){.fc-stage .fc-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-stage .fc-summary .fc-kpi b{font-size:1rem}}
-@media(max-width:800px){.fc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:530px){.fc-metrics{grid-template-columns:1fr}}
 </style>
 {% endblock %}
 {% block content %}
 <div class="grid">
 {% if not request.path.startswith('/pwa/') %}{% include '_wave_confirmed.html' %}{% endif %}
-<section class="panel span-12"><div class="fc-hero"><div><h2>Forecast · Ondas y retrocesos</h2><p class="sub">Tabla de referencias O2 y simulador Cycle Low → O5. Compras O2 y O4: hasta USDT físico menos ReservaTrading QF; ventas O3/O5: tramos Fibonacci configurables. Datos históricos de referencia + escenarios hipotéticos. No representa pronósticos certificados.</p></div><span class="badge info">SIMULACIÓN · SIN ÓRDENES</span></div>
+<section class="panel span-12"><div class="fc-hero"><div><h2>Forecast · Ondas y retrocesos</h2><p class="sub">Tabla de referencias O2 y simulador Cycle Low → O5. Compras O2 y O4: hasta USDT físico menos ReservaTrading QF; ventas O3/O5: tramos Fibonacci del escenario. Datos históricos de referencia + escenarios hipotéticos. No representa pronósticos certificados.</p></div><span class="badge info">SIMULACIÓN · SIN ÓRDENES</span></div>
 
 <p class="footer-note">Referencia de niveles: {{ payload.o2_source }} · Cotizaciones Spot observadas: {{ payload.generated_at }} · Unidades snapshot: {{ payload.snapshot_note }}</p></section>
-<section class="panel span-12"><div class="fc-hero"><div><h2>Trayectoria del ciclo por token</h2><p class="sub">Los pivotes VALIDADO y CONFIRMADO conservan el precio publicado; sólo PROPUESTO admite cambios de escenario. Eje por etapas, no temporal. La línea punteada muestra el Spot del MCP y no es un pivote.</p></div><div class="fc-field" style="flex:0 0 190px"><label for="chart-token">Token</label><select id="chart-token"></select></div></div><div class="fc-controls">
+<section class="panel span-12"><div class="fc-hero"><div><h2>Trayectoria del ciclo por token</h2><p class="sub">Los pivotes VALIDADO y CONFIRMADO conservan el precio publicado; sólo PROPUESTO admite cambios de escenario. Eje por etapas, no temporal. La línea punteada muestra el Spot del MCP y no es un pivote.</p></div><div class="fc-field" style="flex:0 0 190px"><label for="chart-token">Token</label><select id="chart-token">{% for row in payload.pivot_rows %}<option value="{{ row.token }}"{% if row.token == 'BTC' %} selected{% endif %}>{{ row.token }}</option>{% endfor %}</select></div><div class="fc-field" style="flex:0 1 300px"><label for="o1-choice">O1 proyectado</label><select id="o1-choice" disabled><option>N/D</option></select></div></div><div class="fc-controls">
 <div class="fc-field"><label for="o2-choice">O2 · retroceso CL→O1</label><select id="o2-choice"><option value="0.382">O2C1 · Fib 38.2%</option><option value="0.5">O2C2 · Fib 50%</option><option value="0.618" selected>O2C3 · Fib 61.8%</option><option value="0.786">O2C4 · Fib 78.6%</option></select></div>
 <div class="fc-field"><label for="o3-choice">O3 · extensión desde O2</label><select id="o3-choice"><option value="0.382">Fib 38.2%</option><option value="0.5">Fib 50%</option><option value="0.618">Fib 61.8%</option><option value="0.786">Fib 78.6%</option><option value="1">Fib 100%</option><option value="1.272">Fib 127.2%</option><option value="1.618" selected>Fib 161.8%</option><option value="2.618">Fib 261.8%</option><option value="3.618">Fib 361.8%</option></select></div>
 <div class="fc-field"><label for="o4-choice">O4 · retroceso O2→O3</label><select id="o4-choice"><option value="0.382">O4C1 · Fib 38.2%</option><option value="0.5" selected>O4C2 · Fib 50%</option><option value="0.618">O4C3 · Fib 61.8%</option><option value="0.786">O4C4 · Fib 78.6%</option></select></div>
@@ -79,85 +50,63 @@
 
 
 
-<section class="panel span-12" id="cycle-strategy">
-<h2>Simulación integral O2 → O5 · Compras, ventas y acumulación BTC</h2>
-<p class="sub">Escenario hipotético no ejecutable: BTC NEVER SELL, HODL Tier 1 protegido; Core y Exchange restantes liquidables en Post-O5. Los porcentajes BTC/USDT de O3 y O5 se leen del Master PUBLICADO y no son editables en esta simulación. Los tramos Fibonacci continúan siendo hipotéticos, no órdenes.</p>
-{% if request.path.startswith('/pwa/') %}<details><summary>Ajustar escenario</summary>{% endif %}<div class="fc-controls"><div class="fc-field"><label for="o2-budget">Presupuesto compras O2 · % de caja no QF</label><select id="o2-budget"><option value="0">0%</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option></select></div>
-<div class="fc-field"><label for="o3-sell">Plan O3 · % del pool elegible</label><select id="o3-sell"><option value="0">0%</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option></select></div>
-<div class="fc-field"><label for="o4-budget">Presupuesto compras O4 · % de caja no QF</label><select id="o4-budget"><option value="0">0%</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option></select></div>
-<div class="fc-field"><label for="o5-sell">Plan O5 · % del pool elegible</label><select id="o5-sell"><option value="0">0%</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option></select></div>
-<div class="fc-field"><label for="o5-core"><input type="checkbox" id="o5-core"> Incluir Core en O5 · solo simulación</label></div>
-<div class="fc-field"><label>Reparto SELL O3 · MASTER</label><output id="o3-master-share" class="fc-source-value">{{ (payload.official_o3_split*100)|round(2) }}% BTC / {{ (payload.official_o3_usdt_split*100)|round(2) }}% USDT</output></div>
-<div class="fc-field"><label>Reparto SELL O5 · MASTER</label><output id="o5-master-share" class="fc-source-value">{{ (payload.official_o5_split*100)|round(2) }}% BTC / {{ (payload.official_o5_usdt_split*100)|round(2) }}% USDT</output></div></div>
-<div id="sale-level-controls" class="fc-controls"></div><p class="footer-note">Niveles locales compartidos con la simulación independiente. No modifica Google Sheets ni pivotes publicados.</p>
-<div class="fc-stage-config"><h3>Distribución por niveles Fibonacci · simulación independiente de Google Sheets</h3><p class="sub">Cada onda tiene 4 porcentajes que deben sumar exactamente 100%; un nivel no alcanzado conserva su presupuesto o unidades.</p><div class="fc-weight-grid" id="forecast-weights"></div><div id="weights-validation" class="fc-warning" role="status"></div></div>
-<div class="fc-warning">O3 sin pesos publicados utiliza el escenario solicitado 20/20/30/30; no implica publicación en MASTER. Valores iniciales para simulación; las modificaciones aquí NO se guardan en Google Sheets. Los precios proceden de anclas semanales publicadas o candidatas no certificadas; las compras utilizan cuatro tramos O2C1–O2C4 y O4C1–O4C4. O3 vende hasta Exchange libre y el máximo del Tier, sin límite por porcentaje de USDT. O5 usa Core únicamente al habilitarlo expresamente en esta simulación. O3 prioriza ventas sobreponderadas desde Exchange libre. O4 destina primero el USDT a los infraponderados y luego distribuye excedentes por targets; un balance perfecto puede ser imposible cuando BTC/HODL están protegidos o faltan niveles. Capital QF separado. Se excluyen comisiones; los compromisos BUY/SELL publicados quedan protegidos. Ninguna orden se transmite.</div>
-{% if request.path.startswith('/pwa/') %}</details>{% endif %}
-<div class="fc-metrics"><div class="fc-kpi"><small>Patrimonio proyectado Post-O5</small><b id="o5-total">—</b></div><div class="fc-kpi"><small>BTC al cierre Post-O5</small><b id="o5-btc">—</b></div><div class="fc-kpi"><small>USDT total Post-O5</small><b id="o5-cash">—</b></div><div class="fc-kpi"><small>HODL bloqueado / Cripto</small><b id="o5-hodl">—</b></div></div>
-<h3 style="margin-top:18px">Evolución del portafolio por onda</h3>{% if request.path.startswith('/pwa/') %}<p>El selector de token solo cambia el gráfico. O1 es una referencia de valoración previa a las operaciones hipotéticas.</p>{% endif %}
-<div class="fc-tables"><table><thead><tr><th>Indicador</th><th>{{ 'Inicio Spot' if request.path.startswith('/pwa/') else 'Inicio' }}</th>{% if request.path.startswith('/pwa/') %}<th>O1 · Referencia</th>{% endif %}<th>O2</th><th>O3</th><th>O4</th><th>O5</th></tr></thead><tbody id="cycle-summary"></tbody></table></div>
-{% if request.path.startswith('/pwa/') %}<details><summary>Detalle de custodia y composición final</summary>{% endif %}
-<h3 style="margin-top:22px">Custodia, valorización y desvíos al cierre de cada onda (O2 a O5)</h3>
-<p class="sub">Pesos actuales comparados con targets de la manga cripto (ex-USDT); tolerancia ±1 pp. Las restricciones BTC NEVER SELL, HODL protegido y caja QF pueden impedir alcanzar el objetivo. Fotografías hipotéticas, sin movimientos reales.</p>
-<div id="wave-custody-snapshots"></div>
-<h3 style="margin-top:20px">Composición final Post-O5</h3>
-<div class="fc-tables"><table><thead><tr><th>Token</th><th>HODL (u.)</th><th>Core (u.)</th><th>Exchange (u.)</th><th>Total unidades</th><th>Precio O5</th><th>Valor USDT</th></tr></thead><tbody id="cycle-assets"></tbody><tfoot id="cycle-assets-total"></tfoot></table></div>
-{% if request.path.startswith('/pwa/') %}</details>{% endif %}
-<p class="footer-note" id="cycle-note"></p>
-</section>
-
 <section class="panel span-12"><div class="callout warn"><strong>Alcance y fuentes</strong>Este Forecast no activa órdenes ni sustituye el Forecast oficial de acumulación BTC. La estructura semanal CL/O1 debe validarse antes de usar retrocesos O2; la progresión O3/O4/O5 es una simulación parametrizada, no una predicción ni un conteo Elliott confirmado. Sin anclas semanales válidas un token permanece N/D.</div></section>
+
+<section class="panel span-12" aria-labelledby="post-o5-title">
+<h2 id="post-o5-title">Composición Final del portafolio Post-O5</h2>
+<div class="fc-tables"><table aria-labelledby="post-o5-title"><thead><tr><th>Token</th><th>HODL (u.)</th><th>Core (u.)</th><th>Exchange (u.)</th><th>Total unidades</th><th>Precio O5</th><th>Valor USDT</th></tr></thead><tbody id="cycle-assets"><tr><td colspan="7">Calculando composición…</td></tr></tbody><tfoot id="cycle-assets-total"></tfoot></table></div>
+</section>
 </div>
 <script src="{{ url_for('static',filename='pivot_timeline.js') }}?v={{ master }}"></script>
-<script src="{{ url_for('static', filename='purchase_plan.js') }}"></script>
 <script src="{{ url_for('static', filename='forecast_balance.js') }}"></script>
 <script src="{{ url_for('static',filename='forecast_cycle.js') }}?v={{ master }}"></script>
 <script src="{{ url_for('static', filename='forecast_fibo_plan.js', v='3.0.35') }}"></script>
-<script src="{{ url_for('static', filename='forecast_level_status.js') }}"></script>
 
-<input id="forecast-deploy" type="hidden" value="25">
 <script>
 const fc={{ payload|tojson }};
 const Fibo=window.KairosForecastFibo;
-const Portfolio=window.KairosForecastBalance;
-const LevelStatus=window.KairosForecastLevelStatus;
-const weights=Object.fromEntries(Object.entries(fc.forecast_fibo_allocations||Fibo.DEFAULTS).map(([k,v])=>[k,v.slice()]));
+const weights=fc.forecast_fibo_allocations;
+const o1ByToken=new Map();
 const saleLevels={o3:[.382,.5,.618,.786],o5:[.382,.5,.618,.786]};
-let lastForecastError=null;
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const symbols={BTC:'bitcoin-btc',ETH:'ethereum-eth',SOL:'solana-sol',LINK:'chainlink-link',HYPE:'hyperliquid-hype',HBAR:'hedera-hbar',SUI:'sui-sui',ONDO:'ondo-finance-ondo',PUMP:'pump-fun-pump',PLUME:'plume-plume',PEPE:'pepe-pepe',VIRTUAL:'virtual-protocol-virtual'};
 function logo(t){return `<span class="coin-tag"><span class="coin-icon"><img loading="lazy" alt="" src="https://cryptologos.cc/logos/${symbols[t]||''}-logo.png" onerror="this.style.display='none'"><span class="coin-fallback">${t.slice(0,2)}</span></span><b>${t}</b></span>`}
 function price(n){if(!Number.isFinite(n)||n<=0)return 'N/D';if(n<.00001)return '$<0.00001';return '$'+new Intl.NumberFormat('en-US',{maximumFractionDigits:5}).format(n)}
-const nums=fc.current;
-const params=new URLSearchParams(window.location.search);
-const custom=Number(params.get('deploy'));
-const defaultPct=(params.has('deploy')&&Number.isFinite(custom))?custom:25;
-$('forecast-deploy').value=Math.min(25,Math.max(0,defaultPct));
 const btcShareO3=Number(fc.official_o3_split),btcShareO5=Number(fc.official_o5_split);
-if([btcShareO3,btcShareO5,fc.official_o3_usdt_split,fc.official_o5_usdt_split].some(x=>!Number.isFinite(Number(x)))||Math.abs(btcShareO3+Number(fc.official_o3_usdt_split)-1)>1e-8||Math.abs(btcShareO5+Number(fc.official_o5_usdt_split)-1)>1e-8)throw Error('MASTER: distribución BTC/USDT no validada');
 function stageWeights(stage){return Fibo.shares(weights[stage]);}
-function saleLabel(stage,i){return stage.toUpperCase()+'V'+(i+1)+' · Fib '+Number((saleLevels[stage][i]*100).toFixed(1))+'%';}
-function renderSaleControls(){
- $('sale-level-controls').innerHTML=['o3','o5'].map(stage=>`<fieldset class="fc-stage-weights"><legend>Ventas ${stage.toUpperCase()} · niveles Fibo</legend><div class="fc-stage-levels">${saleLevels[stage].map((v,i)=>`<label>${stage.toUpperCase()}V${i+1}<select data-sale-wave="${stage}" data-sale-index="${i}">${Fibo.SALE_OPTIONS.map(f=>`<option value="${f}" ${f===v?'selected':''}>${Number((f*100).toFixed(1))}%</option>`).join('')}</select></label>`).join('')}</div></fieldset>`).join('');
- $('sale-level-controls').addEventListener('change',e=>{const x=e.target;if(!x.dataset.saleWave)return;saleLevels[x.dataset.saleWave][Number(x.dataset.saleIndex)]=Number(x.value);document.querySelectorAll('[data-sale-label]').forEach(n=>{n.textContent=saleLabel(n.dataset.saleLabel,Number(n.dataset.saleLabelIndex));});renderAll();});
-}
-function renderWeightControls(){
- const names={o2:'Compras O2',o3:'Ventas O3',o4:'Compras O4',o5:'Ventas O5'};
- const labels={o2:['O2C1 · Fib 38.2%','O2C2 · Fib 50%','O2C3 · Fib 61.8%','O2C4 · Fib 78.6%'],o3:[],o4:['O4C1 · Fib 38.2%','O4C2 · Fib 50%','O4C3 · Fib 61.8%','O4C4 · Fib 78.6%'],o5:[]};
- $('forecast-weights').innerHTML=Object.keys(names).map(stage=>`<fieldset class="fc-stage-weights"><legend>${names[stage]}</legend><div class="fc-stage-levels">${weights[stage].map((v,i)=>`<label>${saleLevels[stage]?`<span data-sale-label="${stage}" data-sale-label-index="${i}">${saleLabel(stage,i)}</span>`:labels[stage][i]} <input type="number" min="0" max="100" step="0.1" data-forecast-stage="${stage}" data-level="${i}" value="${v}" aria-label="${names[stage]} nivel ${i+1}"/> %</label>`).join('')}</div><strong id="sum-${stage}"></strong></fieldset>`).join('');
- $('forecast-weights').addEventListener('input',e=>{const inp=e.target.closest('[data-forecast-stage]');if(!inp)return;weights[inp.dataset.forecastStage][Number(inp.dataset.level)]=Number(inp.value);renderAll();});
-}
-function verifyWeights(){let errors=[];
- for(const stage of ['o3','o5'])if(saleLevels[stage].some((v,i,a)=>!Fibo.SALE_OPTIONS.includes(v)||(i>0&&v<a[i-1])))errors.push(stage.toUpperCase()+': ordena los niveles de V1 a V4 de menor a mayor.');
- for(const stage of ['o2','o3','o4','o5']){let sum=weights[stage].reduce((a,b)=>a+Number(b),0);const target=$('sum-'+stage);target.textContent='Total '+sum.toFixed(1)+'%';target.style.color=Math.abs(sum-100)<1e-6?'#38C99C':'#F17676';try{stageWeights(stage)}catch(e){errors.push(stage.toUpperCase()+': '+e.message)}}
- $('weights-validation').textContent=errors.length?'NO VALIDADO · '+errors.join(' | '):'Todos los tramos suman 100%. Simulación local; no modifica el Master.';
- return errors.length===0;
+function renderO1Selector(){
+ const row=fc.pivot_rows.find(p=>p.token===$('chart-token').value), field=$('o1-choice');
+ field.replaceChildren();
+ field.disabled=true;
+ if(!row){field.add(new Option('N/D',''));return;}
+ const published=row.waves?.o1;
+ if(['VALIDADO','CONFIRMADO'].includes(published?.status)){
+  field.add(new Option(`${price(published.price)} · ${published.date||'N/D'} · ${published.status}`,''));
+  return;
+ }
+ const options=row.o1_options||[];
+ const defaultIndex=options.findIndex(o=>o.price===row.o1&&o.date===row.o1_date);
+ if(defaultIndex<0){
+  field.add(new Option(row.o1?`Referencia · ${price(row.o1)} · ${row.o1_date||'N/D'}`:'N/D · sin O1 de referencia',''));
+ }
+ options.forEach((o,i)=>field.add(new Option(`${price(o.price)} · ${o.date} UTC · propuesto`,String(i))));
+ const selected=o1ByToken.get(row.token)??(defaultIndex<0?'':String(defaultIndex));
+ field.value=selected;
+ field.disabled=field.options.length<2;
 }
 function calcWaves(){
  const selectors={o2:Number($('o2-choice').value),o3:Number($('o3-choice').value),
    o4:Number($('o4-choice').value),o5:Number($('o5-choice').value)};
- return fc.pivot_rows.map(p=>Fibo.wavePath(p,selectors));
+ return fc.pivot_rows.map(p=>{
+  const index=o1ByToken.get(p.token);
+  const options=p.o1_options||[];
+  const override=index===undefined?options.find(o=>o.price===p.o1&&o.date===p.o1_date):
+   index===''?null:options[Number(index)];
+  if(!override)return Fibo.wavePath(p,selectors);
+  return Fibo.wavePath({...p,o1:override.price,o1_date:override.date,
+   waves:{...p.waves,o1:{price:override.price,date:override.date,status:'PROPUESTO'}}},selectors);
+ });
 }
 
 function renderWaves(){
@@ -175,15 +124,12 @@ function renderWaves(){
   return `<tr><td>${logo(r.token)}<div class="fc-muted">${r.state==='CRONOLOGIA_INVALIDA'?'Cronología inválida · excluido':'Precio / pivote'}</div></td>${nums.map((n,i)=>{const key=i===0?'cl':'o'+i;const fixed=r.locked?.includes(key);return `<td>${price(n)}${fixed?`<div class="fc-fixed-pivot" title="Publicado en Configuración · ${r.dates?.[key]||'sin fecha'}">🔒 ${r.statuses[key]}</div>`:''}</td>`}).join('')}</tr>`+
   `<tr class="wave-value-row"><td><b>Unidades / Valor USDT</b><div class="fc-muted">HOLD, sin operaciones</div></td>${valuations.map(v=>`<td><span class="fc-muted">${new Intl.NumberFormat('en-US',{maximumFractionDigits:6}).format(qty)} u.</span><div><b>${v===null?'N/D':money(v)}</b></div></td>`).join('')}</tr>`;
  }).join('');
- const sel=$('chart-token'),active=sel.value;
- sel.innerHTML=result.filter(x=>x.values).map(x=>`<option value="${x.token}">${x.token}</option>`).join('');
- if(result.some(x=>x.token===active&&x.values))sel.value=active;
  drawCurve(result);
 
 }
 function drawCurve(waves){
  const choice=waves.find(w=>w.token===$('chart-token').value&&w.values),svg=$('waves-chart');
- if(!choice){svg.replaceChildren();$('chart-info').textContent='No hay referencias suficientes para proyectar ondas.';return;}
+ if(!choice){svg.replaceChildren();$('chart-info').textContent=`${$('chart-token').value||'Token'} · N/D. Faltan anclas semanales coherentes CL y O1. Si los históricos están pendientes, actualízalos en Configuración.`;return;}
  // Same explicitly identified Spot MCP observation used by this Forecast; never infer a price
  // from Fibo, archived pivots or another source. A missing quote is N/D.
  const position=fc.tokens.find(t=>t.token===choice.token);
@@ -236,98 +182,80 @@ function drawCurve(waves){
 
 function runCycle(){
  const waveRows=calcWaves(),byToken=new Map(waveRows.map(w=>[w.token,w]));
- const missing=waveRows.filter(w=>!w.values).map(w=>w.token);
+ const missing=waveRows.filter(w=>!w.values?.every(px=>Number.isFinite(px)&&px>0)).map(w=>w.token);
  if(missing.length)throw Error('Forecast incompleto: faltan anclas válidas para '+missing.join(', ')+'. Revisa Configuración / Pivotes; sin valoración de ciclo.');
- const P=Number(fc.current.P),cash0=Number(fc.cash_total),qf=Number(fc.trading_reserve);
+ const qf=Number(fc.trading_reserve);
+ let cash=Number(fc.cash_total);
  const invalidTiers=fc.tokens.filter(t=>!['T1','T2','T3'].includes(t.tier));
  if(invalidTiers.length)throw Error('Tier inválido: '+invalidTiers.map(t=>t.token).join(', '));
  const assets=fc.tokens.map(t=>{const c=fc.custody[t.token]||[0,0,0],w=byToken.get(t.token);return {token:t.token,tier:t.tier,target:Number(t.target),hodl:Number(c[0]),core:Number(c[1]),ex:Number(c[2]),reserved:Number(t.reserved_sell_units||0),prices:w?.values||null,spot:Number(t.price),wave:w};});
  const btc=assets.find(a=>a.token==='BTC'), initialBtc=btc.hodl+btc.core+btc.ex;
  const protectedHodl=new Map(assets.filter(a=>a.tier==='T1').map(a=>[a.token,a.hodl]));
  if(protectedHodl.size!==5)throw Error('Protección HODL T1 incompleta');
- let cash=cash0,btcFromSales=0,planUsed={o2:0,o4:0,o3:0,o5:0};
- const history=[],custodyShots=[];
- {% if request.path.startswith('/pwa/') %}
- const wavePx=(a,step)=>{
-   if(step===-1)return a.spot;
-   const px=a.prices?.[step];
-   if(!(px>0))throw Error(a.token+' · Precio O'+step+' no disponible');
-   return px;
- };
- {% else %}
- const wavePx=(a,step)=>a.prices?.[step]>0?a.prices[step]:a.spot;
- {% endif %}
- function valuation(step){let crypto=0,blocked=0;for(const a of assets){const px=wavePx(a,step);crypto+=(a.hodl+a.core+a.ex)*px;blocked+=a.hodl*px;}return {crypto,cash,total:crypto+cash,btc:btc.hodl+btc.core+btc.ex,blocked};}
- function custodyShot(name,step){return {name,cash,assets:assets.map(a=>({token:a.token,hodl:a.hodl,core:a.core,ex:a.ex,price:wavePx(a,step)}))};}
+ const finalPrice=asset=>asset.prices[5];
+ const cryptoValue=()=>assets.reduce((total,a)=>total+(a.hodl+a.core+a.ex)*finalPrice(a),0);
  function rebalanceCustody(){for(const a of assets){const total=a.hodl+a.core+a.ex;if(total<=0)continue;
    const policy=fc.custody_policy[a.tier]||[0,0,1];
    const hIn=Math.min(Math.max(0,a.ex-a.reserved),Math.max(0,Number(policy[0])*total-a.hodl));a.ex-=hIn;a.hodl+=hIn;
    const cIn=Math.min(Math.max(0,a.ex-a.reserved),Math.max(0,Number(policy[1])*total-a.core));a.ex-=cIn;a.core+=cIn;
  }}
- function runWave(stage,upto,fraction){
+ function runWave(stage,upto){
    const buy=stage==='o2'||stage==='o4',levels=buy?Fibo.BUY_LEVELS:saleLevels[stage];
    const weights=stageWeights(stage).map((w,j)=>levels[j]<=upto+1e-9?w:0);
    const grid=levels.map((_,j)=>assets.map(a=>(buy?Fibo.scenarioBuyPrices(a.wave,stage):Fibo.scenarioSellPrices(a.wave,stage,saleLevels[stage]))?.[j]));
    const commitments=Number(fc.current.confirmed_buy_commitments||0);
    const result=KairosForecastCycle.simulateWave({stage,assets,cash,qf,weights,grid,buyCommitments:commitments,
-      budget:buy?Math.max(0,cash-qf-commitments)*fraction:undefined,deploy:buy?1:fraction,
-      btcShare:stage==='o3'?btcShareO3:stage==='o5'?btcShareO5:0,
-      coreO5Eligible:stage==='o5'&&$('o5-core').checked});
+      budget:buy?Math.max(0,cash-qf-commitments):undefined,
+      btcShare:stage==='o3'?btcShareO3:stage==='o5'?btcShareO5:0});
    result.assets.forEach((a,i)=>Object.assign(assets[i],{hodl:a.hodl,core:a.core,ex:a.ex}));
-   cash=result.cash;btcFromSales+=result.btcBought;planUsed[stage]+=buy?result.spent:result.gross;
+   cash=result.cash;
  }
- function stagePurchases(stage,upto){
-   runWave(stage,upto,Number($(stage==='o2'?'o2-budget':'o4-budget').value));
- }
- function stageSales(stage,upto,fraction){runWave(stage,upto,fraction);}
- const preO2=valuation(-1);history.push(preO2);
- {% if request.path.startswith('/pwa/') %}
- history.push(assets.every(a => a.prices?.[1] > 0) ? valuation(1) : null);
- {% endif %}
- const cryptoValue=Number(fc.current.crypto_value);
- const O2percent=Number($('forecast-deploy').value)/25;
- stagePurchases('o2',Number($('o2-choice').value));
- rebalanceCustody();history.push(valuation(2));custodyShots.push(custodyShot('O2',2));
- stageSales('o3',Number($('o3-choice').value),Number($('o3-sell').value));
- history.push(valuation(3));custodyShots.push(custodyShot('O3',3));
- const pO4=valuation(4).total;
- stagePurchases('o4',Number($('o4-choice').value),pO4); 
- rebalanceCustody();history.push(valuation(4));custodyShots.push(custodyShot('O4',4));
- stageSales('o5',Number($('o5-choice').value),Number($('o5-sell').value));
- history.push(valuation(5));custodyShots.push(custodyShot('O5',5));
- const preLiquidationValue=valuation(5).total;
- // Terminal Post-O5 is a separate hypothetical liquidation at the selected O5 price.
- // It appears ONLY in the final composition table, never as a duplicated custody panel.
- {% if not request.path.startswith('/pwa/') %}
+ runWave('o2',Number($('o2-choice').value));
+ rebalanceCustody();
+ runWave('o3',Number($('o3-choice').value));
+ runWave('o4',Number($('o4-choice').value));
+ rebalanceCustody();
+ runWave('o5',Number($('o5-choice').value));
+
+ const preLiquidationValue=cryptoValue()+cash;
+ // Apply the terminal Web scenario to remaining non-BTC Core and free Exchange.
  let finalProceeds=0;
  for(const a of assets){if(a.token==='BTC')continue;
-   const px=wavePx(a,5);if(!(px>0))continue;
+   const px=finalPrice(a);
    const amount=a.core+Math.max(0,a.ex-a.reserved);finalProceeds+=amount*px;a.core=0;a.ex=Math.min(a.ex,a.reserved);
  }
- const btcPrice=wavePx(btc,5),btcShare=btcShareO5;
- if(!(btcPrice>0))throw Error('No hay precio BTC válido para cierre');
- btc.ex+=finalProceeds*btcShare/btcPrice;btcFromSales+=finalProceeds*btcShare/btcPrice;cash+=finalProceeds*(1-btcShare);
- {% endif %}
- const last=valuation(5);
- if(Math.abs(last.total-preLiquidationValue)>Math.max(0.02,preLiquidationValue*1e-9))throw Error('Diferencia de conciliación Post-O5');
+ const btcPrice=finalPrice(btc);
+ btc.ex+=finalProceeds*btcShareO5/btcPrice;
+ cash+=finalProceeds*(1-btcShareO5);
+ const finalCrypto=cryptoValue(), finalTotal=finalCrypto+cash;
+ if(Math.abs(finalTotal-preLiquidationValue)>Math.max(0.02,preLiquidationValue*1e-9))throw Error('Diferencia de conciliación Post-O5');
  for(const [token,qty] of protectedHodl){if(assets.find(a=>a.token===token).hodl+1e-9<qty)throw Error('Protección HODL T1 incumplida: '+token);}
  if(btc.hodl+btc.core+btc.ex<initialBtc-1e-8)throw Error('BTC NEVER SELL incumplido');
  for(const a of assets){if(a.hodl<-1e-8||a.core<-1e-8||a.ex<-1e-8)throw Error('Custodia negativa: '+a.token);}
- $('o5-total').textContent=money(last.total);$('o5-btc').textContent=last.btc.toFixed(8)+' BTC';$('o5-cash').textContent=money(last.cash);
- $('o5-hodl').textContent=last.crypto>0?(100*last.blocked/last.crypto).toFixed(1)+'%':'N/D';
- const entries=[['Cripto',x=>x.crypto],['USDT (incl. Trading)',x=>x.cash],['Patrimonio',x=>x.total],['BTC (unidades)',x=>x.btc]];
- $('cycle-summary').innerHTML=entries.map(([name,get])=>`<tr><td><b>${name}</b></td>${history.map(h=>h===null?'<td>N/D</td>':`<td>${name.includes('unidades')?get(h).toFixed(8):money(get(h))}</td>`).join('')}</tr>`).join('');
- $('wave-custody-snapshots').innerHTML=custodyShots.map(shot=>{let crypto=0;const body=shot.assets.map(a=>{const qty=a.hodl+a.core+a.ex,v=qty*a.price;crypto+=v;const cr=shot.assets.reduce((sum,x)=>sum+(x.hodl+x.core+x.ex)*x.price,0);const target=assets.find(x=>x.token===a.token).target;const actual=cr>0?100*v/cr:0;const drift=actual-target*100;return `<tr><td>${logo(a.token)}</td><td>${a.hodl.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${a.core.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${a.ex.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${qty.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${price(a.price)}</td><td>${money(v)}</td><td>${actual.toFixed(2)}%</td><td>${(100*target).toFixed(2)}%</td><td style="color:${Math.abs(drift)>1?'#f3ad70':'#38c99c'}">${drift>=0?'+':''}${drift.toFixed(2)} pp</td></tr>`;}).join('');return `<details class="forecast-custody-snapshot" style="margin:12px 0;border:1px solid var(--border,#dce7f6);border-radius:12px;padding:12px"><summary style="font-weight:800;cursor:pointer">${shot.name} · Cripto ${money(crypto)} · USDT ${money(shot.cash)} · Patrimonio ${money(crypto+shot.cash)}</summary><div class="fc-tables"><table><thead><tr><th>Token</th><th>HODL (u.)</th><th>Core (u.)</th><th>Exchange (u.)</th><th>Total unidades</th><th>Precio</th><th>Valor USDT</th><th>Peso actual</th><th>Target</th><th>Desvío</th></tr></thead><tbody>${body}</tbody><tfoot><tr><td colspan="6">TOTAL CRIPTO</td><td>${money(crypto)}</td><td colspan="3"></td></tr><tr><td colspan="6">LIQUIDEZ USDT</td><td>${money(shot.cash)}</td><td colspan="3"></td></tr><tr><td colspan="6">PATRIMONIO</td><td>${money(crypto+shot.cash)}</td><td colspan="3"></td></tr></tfoot></table></div></details>`;}).join('');
- $('cycle-assets').innerHTML=assets.map(a=>{const px=wavePx(a,5),u=a.hodl+a.core+a.ex;return `<tr><td>${logo(a.token)}</td><td>${a.hodl.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${a.core.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${a.ex.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${u.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${price(px)}</td><td>${money(u*px)}</td></tr>`;}).join('');
- $('cycle-assets-total').innerHTML=`<tr><td colspan="6">TOTAL CRIPTO</td><td>${money(last.crypto)}</td></tr><tr><td colspan="6">LIQUIDEZ USDT (incl. Trading)</td><td>${money(last.cash)}</td></tr><tr><td colspan="6">PATRIMONIO POST-O5</td><td>${money(last.total)}</td></tr>`;
- $('cycle-note').textContent=`Presupuestos teóricos O2 ${money(.25*P)} / O4 ${money(.25*pO4)} (referencias de 25% P, no techos). Desplegado efectivo O2 ${money(planUsed.o2)} / O4 ${money(planUsed.o4)}. Ingresos brutos simulados O3 ${money(planUsed.o3)} / O5 ${money(planUsed.o5)}. O3 limitado por Exchange/Tier, sin freno por % de USDT. Reparto oficial O3 ${(btcShareO3*100).toFixed(0)}% BTC / ${((1-btcShareO3)*100).toFixed(0)}% USDT; O5 ${(btcShareO5*100).toFixed(0)}% BTC / ${((1-btcShareO5)*100).toFixed(0)}% USDT. BTC adquirido hipotéticamente ${btcFromSales.toFixed(8)} BTC. El cierre Post-O5 de Core/Exchange restante es una hipótesis final separada; no existe fill. QF protegido, BTC NEVER SELL y HODL bloqueado. Precios y pivotes no certificados.`;
+ $('cycle-assets').innerHTML=assets.map(a=>{const px=finalPrice(a),u=a.hodl+a.core+a.ex;return `<tr><td>${logo(a.token)}</td><td>${a.hodl.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${a.core.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${a.ex.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${u.toLocaleString('en-US',{maximumFractionDigits:6})}</td><td>${price(px)}</td><td>${money(u*px)}</td></tr>`;}).join('');
+ $('cycle-assets-total').innerHTML=`<tr><td colspan="6">TOTAL CRIPTO</td><td>${money(finalCrypto)}</td></tr><tr><td colspan="6">LIQUIDEZ USDT (incl. Trading)</td><td>${money(cash)}</td></tr><tr><td colspan="6">PATRIMONIO POST-O5</td><td>${money(finalTotal)}</td></tr>`;
 }
-function renderAll(){if(!verifyWeights()){$('cycle-summary').replaceChildren();$('cycle-assets').replaceChildren();$('wave-custody-snapshots').replaceChildren();$('cycle-note').textContent='Corrige los porcentajes antes de continuar; las tablas anteriores se han ocultado.';return;}try{renderWaves();runCycle();lastForecastError=null;}catch(e){lastForecastError=e;$('weights-validation').textContent='NO VALIDADO · '+e.message;}}
+
+function renderAll(){
+ try {
+  renderWaves();
+  runCycle();
+ } catch(error) {
+  const row=document.createElement('tr'),cell=row.insertCell();
+  cell.colSpan=7;
+  cell.textContent='N/D · '+error.message;
+  $('cycle-assets').replaceChildren(row);
+  $('cycle-assets-total').replaceChildren();
+ }
+}
 
 ['o2-choice','o3-choice','o4-choice','o5-choice'].forEach(id=>$(id).addEventListener('change',renderAll));
-$('chart-token').addEventListener('change',()=>drawCurve(calcWaves()));
-['o2-budget','o3-sell','o4-budget','o5-sell','o5-core'].forEach(id=>$(id).addEventListener('change',renderAll));
-renderSaleControls();renderWeightControls();renderAll();
+$('chart-token').addEventListener('change',()=>{renderO1Selector();drawCurve(calcWaves());});
+$('o1-choice').addEventListener('change',()=>{
+ o1ByToken.set($('chart-token').value,$('o1-choice').value);
+ renderAll();
+});
+renderO1Selector();renderAll();
 
 </script>
 {% endblock %}
