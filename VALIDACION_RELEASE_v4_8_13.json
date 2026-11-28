@@ -1,0 +1,12 @@
+{
+  "status": "PASS_LOCAL",
+  "health_http": 200,
+  "checks": [
+    "published_parameter_regression",
+    "web_and_pwa_balancer_with_market_fixture",
+    "no_automatic_buy_funding",
+    "qf_and_btc_protected",
+    "archive_integrity"
+  ],
+  "deployed": false
+}

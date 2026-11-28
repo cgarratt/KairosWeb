@@ -1,0 +1,11 @@
+{
+  "status": "PASS_LOCAL",
+  "health_http": 200,
+  "checks": [
+    "directional_targets_and_token_sizing",
+    "btc_protected",
+    "assignment_editor_requires_100_percent",
+    "template_and_archive_integrity"
+  ],
+  "deployed": false
+}

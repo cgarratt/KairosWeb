@@ -114,9 +114,10 @@
         <button type="button" class="tool-icon" data-theme-toggle title="Cambiar tema" aria-label="Activar tema oscuro" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.4A8.3 8.3 0 0 1 8.6 3.5a8.5 8.5 0 1 0 11.9 11.9Z"/></svg>
         </button>
-        {% if portfolio_authenticated %}<a class="tool-icon {{ 'active' if request.path == '/settings' else '' }}" href="{{ url_for('settings_page') }}" aria-label="Configuración de Kairos" title="Configuración y mantenimiento del Master">
+        {% if portfolio_authenticated %}
+        {% if not request.path.startswith('/pwa/') %}<a class="tool-icon {{ 'active' if request.path == '/settings' else '' }}" href="{{ url_for('settings_page') }}" aria-label="Configuración de Kairos" title="Configuración y mantenimiento del Master">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3 .6 2.1c.6.2 1.1.5 1.6.9L14 5l2 2-1 2.3c.4.5.7 1 .9 1.6L18 11v3l-2.1.6c-.2.6-.5 1.1-.9 1.6l1 2.3-2 2-2.3-1c-.5.4-1 .7-1.6.9L9.5 22h-3l-.6-2.1c-.6-.2-1.1-.5-1.6-.9l-2.3 1-2-2 1-2.3c-.4-.5-.7-1-.9-1.6L-2 14v-3l2.1-.6c.2-.6.5-1.1.9-1.6L0 6.5l2-2 2.3 1c.5-.4 1-.7 1.6-.9L6.5 3Z" transform="translate(3,0)"/><circle cx="11" cy="12.5" r="3"/></svg>
-        </a>
+        </a>{% endif %}
         <button type="button" class="tool-icon spot-refresh-btn" id="spot-refresh" data-csrf="{{ session.get('csrf_token','') }}" aria-label="Actualizar Spot" title="Actualizar Spot" aria-describedby="spot-observed">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6M20 5v6h-6"/></svg>
         </button>

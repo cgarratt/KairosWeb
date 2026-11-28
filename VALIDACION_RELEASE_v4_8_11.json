@@ -1,0 +1,12 @@
+{
+  "status": "PASS_LOCAL",
+  "health_http": 200,
+  "checks": [
+    "eth_screenshot_1618",
+    "ascending_and_descending_pivots",
+    "breakout_and_retracement",
+    "pwa_output",
+    "archive_integrity"
+  ],
+  "deployed": false
+}

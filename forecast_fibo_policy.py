@@ -46,9 +46,10 @@ def stringify_weights(weights):
     parts=parse_weights(weights) if isinstance(weights,str) else validate_weights(weights)
     return ','.join(f'{v:g}' for v in parts)
 
-def defaults_from_master(parameters):
+def defaults_from_master(parameters, stages=STAGE_KEYS, *, require_published=False):
     result={}
-    for stage,key in STAGE_KEYS.items():
+    for stage in stages:
+        key=STAGE_KEYS[stage]
         numeric=TRANCHE_KEYS[stage]
         found=[k in parameters for k in numeric]
         if any(found):
@@ -63,5 +64,7 @@ def defaults_from_master(parameters):
             result[stage]=list(parse_weights(str(entry.get('value'))))
         elif stage=='o5' and parameters.get('O5_STAGED_TRANCHES',{}).get('status')=='APROBADO':
             result[stage]=list(parse_weights(str(parameters['O5_STAGED_TRANCHES']['value'])))
+        elif require_published:
+            raise ForecastAllocationError(stage.upper()+': reparto publicado no disponible.')
         else:result[stage]=list(DEFAULTS[stage])
     return result

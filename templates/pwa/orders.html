@@ -11,26 +11,73 @@
  <select id="ord-token" name="token"><option value="">Todos</option>{% for token in tokens %}<option value="{{ token }}" {% if selected==token %}selected{% endif %}>{{ token }}</option>{% endfor %}</select>
  <button type="submit" class="btn">Ver</button>
 </form>
-{% if selected_row %}
+{% if leg %}
 <section class="panel">
 <h3>Tramo semanal · {{ selected }}</h3>
-<p>Spot {{ number(selected_row.price) }} USDT · {{ spot_source }}</p>
-{% if leg.pivots %}
-<table><thead><tr><th>Pivote confirmado</th><th>Fecha UTC</th><th>Precio ({{ leg.currency }})</th></tr></thead><tbody>
-{% for pivot in leg.pivots %}<tr><td>{{ pivot.name }}</td><td>{{ pivot.date }}</td><td>{{ number(pivot.price) }}</td></tr>{% endfor %}
+<p>Simulación Fibonacci · {{ leg.currency }} · Sin efecto sobre el MASTER ni las órdenes.</p>
+{% if selected != 'HYPE' and selected_row %}<p>Spot {{ number(selected_row.price) }} USDT · {{ spot_source }}</p>
+{% elif leg.spot %}<p>Spot {{ number(leg.spot) }} USDC · Hyperliquid · {{ leg.spot_observed }} UTC</p>{% endif %}
+{% for warning in leg.warnings %}<p>{{ warning }}</p>{% endfor %}
+{% set displayed_pivots = [leg.start, leg.end] if leg.breakout else leg.pivots %}
+{% if displayed_pivots %}
+<div class="pwa-scroll">
+<table aria-label="Pivotes del tramo"><thead><tr><th>Pivote</th><th>Precio ({{ leg.currency }})</th><th>Fecha UTC</th></tr></thead><tbody>
+{% for pivot in displayed_pivots %}<tr><th scope="row">P{{ loop.index }}</th><td>{{ number(pivot.price) }}</td><td>{{ pivot.date[:10] }}</td></tr>{% endfor %}
 </tbody></table>
+</div>
 {% endif %}
-{% if leg.levels %}
-{% if leg.spot_endpoint %}
-<p>Ruptura de rango · {{ leg.start.name }} → Spot {{ number(leg.end.price) }} {{ leg.currency }} (extremo provisional).</p>
+{% if leg.breakout %}
+<p>P2 provisional por ruptura · {{ 'Cotización Spot' if leg.end.from_spot else 'Extremo de vela diaria cerrada' }} · {{ leg.end.source }}.</p>
 {% endif %}
-<table><thead><tr><th>Retroceso Fibo</th><th>Precio ({{ leg.currency }})</th></tr></thead><tbody>
-{% for level in leg.levels %}<tr><td>{{ number(level.percent,1) }}%</td><td>{{ number(level.price) }}</td></tr>{% endfor %}
-</tbody></table>
+{% if plan %}
+<h4>{{ 'Venta' if plan.selling else 'Compra' }} · Fibonacci</h4>
+{% if plan.locked %}
+<p>BTC NEVER SELL.</p>
+{% else %}
+<p>{{ 'Exchange libre' if plan.selling else 'Presupuesto del token' }}:
+<span data-private="{{ 'units' if plan.selling else 'money' }}">{{ number(plan.base) }}</span>
+{{ selected if plan.selling else leg.currency }} · Reparto de referencia {{ plan.stage }}.</p>
+{% endif %}
+{% if plan.warning %}<p>{{ plan.warning }}</p>{% endif %}
+{% if plan.base is none %}<p>Base de asignación no disponible para este escenario.</p>{% endif %}
+<div data-editor data-base="{{ plan.base if plan.base is not none else '' }}" data-side="{{ 'sell' if plan.selling else 'buy' }}">
+<div class="pwa-scroll">
+<table aria-label="Niveles y asignación Fibonacci"><thead><tr>
+<th>Nivel</th><th>Objetivo ({{ leg.currency }})</th><th>Asignación</th>
+{% if plan.selling %}<th>Unidades</th><th>Ingreso bruto ({{ leg.currency }})</th>
+{% else %}<th>Presupuesto ({{ leg.currency }})</th>{% endif %}
+</tr></thead><tbody>
+{% for row in plan.rows %}
+{% set label = (number(row.percent,1) ~ '%') if row.kind == 'retroceso' else number(row.percent / 100,3) %}
+{% if loop.first or loop.previtem.kind != row.kind %}
+<tr><th colspan="{{ 5 if plan.selling else 4 }}" scope="rowgroup">
+{{ 'Retrocesos' if row.kind == 'retroceso' else ('Extensiones al alza' if plan.selling else 'Extensiones a la baja') }}
+</th></tr>
+{% endif %}
+<tr data-price="{{ row.price if row.price is not none else '' }}">
+<th scope="row">{{ label }}</th><td>{{ number(row.price) }}</td>
+<td><span>{{ number(row.weight,2) }}{% if row.weight is not none %} %{% endif %}</span>
+{% if not plan.locked and row.weight is not none and row.price is not none %}
+<input hidden disabled data-pct class="pwa-fibo-percent" type="number" min="0" max="100" step="0.01"
+value="{{ '%.2f'|format(row.weight) }}" aria-label="Porcentaje de {{ row.kind }} {{ label }}">
+{% endif %}</td>
+{% if plan.selling %}<td data-qty data-private="units">{{ number(row.allocation if plan.total_pct == 100 or plan.locked else none) }}</td>{% endif %}
+<td data-value data-private="money">{{ number(row.value if plan.total_pct == 100 or plan.locked else none,2) }}</td>
+</tr>
+{% endfor %}
+</tbody><tfoot><tr><th scope="row" colspan="{{ 4 if plan.selling else 3 }}">Total estimado</th>
+<td data-total-value data-private="money">{{ number(plan.total_value if plan.total_pct == 100 or plan.locked else none,2) }}</td></tr></tfoot></table>
+</div>
+{% if not plan.locked and plan.total_pct is not none %}
+<div data-controls hidden class="pwa-fibo-controls">
+<button class="btn" type="button" data-apply disabled>Aplicar reparto</button>
+<button class="btn" type="button" data-reset>Restaurar MASTER</button>
+</div>
+<p data-status aria-live="polite">Total de la columna: {{ number(plan.total_pct,2) }} %.</p>
+<script defer src="{{ url_for('static', filename='pwa/fibonacci-allocation.js', v=master) }}"></script>
+{% endif %}
+</div>
 {% elif leg.issue %}<p>{{ leg.issue }}</p>{% endif %}
-{% if selected == 'HYPE' and leg.levels %}
-<p>Spot del tramo · {% if hype_spot is not none %}{{ number(hype_spot) }} USDC · Hyperliquid{% else %}N/D · Sin cotización HYPE/USDC vigente para evaluar ruptura.{% endif %}</p>
-{% endif %}
 </section>
 {% endif %}
 <section class="panel"><h3>Seguimiento</h3><p>Los importes de ventas propuestas son condicionales.</p>

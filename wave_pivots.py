@@ -230,5 +230,5 @@ def weekly_retracement(points, days, spot, observed, token, source):
 
     distance = end['price'] - start['price']
     result.update(start=start, end=end, levels=levels(BUY_RATIOS, end['price'], -distance),
-                  extensions=levels((1.272, 1.618, 2.618), start['price'], distance))
+                  extensions=levels((1.272, 1.618, 2.618, 3.618, 4.618), end['price'], -distance))
     return result

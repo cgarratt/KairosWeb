@@ -1,0 +1,11 @@
+{
+  "status": "PASS_LOCAL",
+  "health_http": 200,
+  "checks": [
+    "web_only_settings_button",
+    "eth_pivot_columns_and_extension_rows",
+    "breakout_pivot_display",
+    "archive_integrity"
+  ],
+  "deployed": false
+}
