@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "read_only_archive_ch_backup",
+    "macro_price_and_compatible_anchor_pair",
+    "weekly_cl_contiguous_complete_bars",
+    "protected_cl_and_o1",
+    "orders_labels_web_and_pwa",
+    "chromium_forecast_and_post_o5_recalculation",
+    "health_release_assets",
+    "archive_integrity"
+  ],
+  "data": "published Master and archived CH with captured spot and synthetic cases for weekly candles",
+  "deployed": false
+}

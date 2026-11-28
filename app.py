@@ -37,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.23'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.26'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1090,21 +1090,33 @@ def _weekly_context_for_positions(slug, rows):
     # Shared CL -> weekly O1 -> O2 Fibonacci source for every scenario.
     # The historical C1/C2 archive is NEVER inverted to synthesize O1.
     from concurrent.futures import ThreadPoolExecutor
-    from pivot_preload import archive_candidates, ARCHIVE_A1
+    from pivot_preload import archive_candidates, ARCHIVE_A1, PRE_RESET_MACRO_A1, FORECAST_CH_OVERRIDES
     from kairos_sheets_features import read_ranges
-    try:
-        archive=archive_candidates(read_ranges({'archive':ARCHIVE_A1})['archive'],g.kairos_state['parameters'])
-        archive_by_token={a['token']:a for a in archive}
-    except Exception:
-        archive_by_token={}
+
+    def read_archive(range_name):
+        try:
+            rows = read_ranges({'archive': range_name})['archive']
+            return {row['token']: row for row in archive_candidates(rows, g.kairos_state['parameters'])}
+        except Exception:
+            return {}
+
+    archive_by_token = read_archive(ARCHIVE_A1)
+    if slug == 'forecast':
+        backup = read_archive(PRE_RESET_MACRO_A1)
+        for token, row in backup.items():
+            if row.get('cycle_high') and not archive_by_token.get(token, {}).get('cycle_high'):
+                archive_by_token[token] = {**row, 'record_origin': PRE_RESET_MACRO_A1}
+        for token, reference in FORECAST_CH_OVERRIDES.items():
+            archive_by_token[token] = {**archive_by_token.get(token, {}), **reference}
     pub=g.kairos_state['wave_pivots']
     def weekly_reference(row):
         token=row['token']; source_token='PUMPFUN' if token=='PUMP' else token
-        if slug=='forecast':
-            from wave_macro_context import published_forecast_context
-            context=published_forecast_context(source_token,pub.get(token,{}))
-            if context is not None and context['anchors']['O1_status'] in ('VALIDADO', 'CONFIRMADO'):
-                return token,context
+        published = pub.get(token, {})
+        archived = archive_by_token.get(source_token, {})
+        if slug == 'forecast' and (
+                published.get('cl_status') in ('VALIDADO', 'CONFIRMADO')
+                or ((published.get('waves') or {}).get('o1') or {}).get('status') in ('VALIDADO', 'CONFIRMADO')):
+            return token, resolve_weekly_wave_context(source_token, published, archived, {})
         if slug=='compras':
             from buy_weekly_policy import published_buy_impulse
             if published_buy_impulse(pub.get(token,{})) is not None:
@@ -1127,8 +1139,8 @@ def _weekly_context_for_positions(slug, rows):
                 else resolve_weekly_wave_context(source_token,pub.get(token,{}),
                 archive_by_token.get(source_token,{}),data))
         except Exception:
-            if slug == 'forecast' and context is not None:
-                return token,context
+            if slug == 'forecast':
+                return token, resolve_weekly_wave_context(source_token, published, archived, {})
             return token,{'status':'MCP_DATA_ERROR','eligible':False,'levels':None,
                 'history':{'status':'DATA_ERROR'},'anchors':None, 'reason':'MCP_REQUERIDO_NO_DISPONIBLE'}
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -1144,7 +1156,10 @@ def _forecast_pivot_rows(rows, weekly_context):
         pivot_rows.append({'token':r['token'],'c1':pair.get('c1'),'c2':pair.get('c2'),
             'ref382':pair.get('ref382'),'ref786':pair.get('ref786'),
             'cycle_low':anchors.get('CL'),'o1':anchors.get('O1'),
-            'o1_date':anchors.get('O1_date'), 'o1_options':ctx.get('o1_options', []),
+            'o1_date':anchors.get('O1_date'),
+            'cycle_high':anchors.get('CH'), 'ch_date':anchors.get('CH_date'), 'ch_source':anchors.get('CH_source'),
+            'cl_source':anchors.get('CL_source'), 'weekly_checked':ctx.get('weekly_checked'),
+            'macro_o1':True,
             'cl_date':anchors.get('CL_date'),
             'published_cl':w.get('cycle_low'),'published_cl_date':w.get('cl_date'),
             'cl_status':w.get('cl_status','PROPUESTO'),'waves':w.get('waves',{}),
@@ -1434,17 +1449,17 @@ def build_mode_payload(slug, d, observed):
             raise SheetDataError('12_PARAMETROS_KAIROS: reparto BTC/USDT O3/O5 debe sumar 100% en cada onda')
         return {'generated_at':observed,'status_badge':market_source()+' MCP · SIMULACIÓN','snapshot_note':d['note'],
             'kind':'forecast', 'current':purchase_current,'tokens':purchase_tokens, 'custody':{('PUMP' if k=='PUMPFUN' else k):v for k,v in SNAPSHOT['custody_core_blocked__core_strategic__exchange'].items()}, 'cash_total':d['usdt_total'], 'trading_reserve':d['trading_reserve'],
-            'pivot_rows':pivot_rows, 'o2_source':'WEEKLY_STRUCTURAL_CANDIDATE',
+            'pivot_rows':pivot_rows, 'o2_source':'PREVIOUS_CH_PROPOSED_CL',
             'custody_policy':g.kairos_state['custody_policy'],
             'c1_share':defaults_from_master(g.kairos_state['parameters'])['o2'][1]/100,
             'official_o3_split':split_o3[0], 'official_o3_usdt_split':split_o3[1],
             'official_o5_split':split_o5[0], 'official_o5_usdt_split':split_o5[1],
             'o3_liquidity_target':approved_numeric('STRUCTURAL_USDT_TARGET'),
             'forecast_fibo_allocations':__import__('forecast_fibo_policy').defaults_from_master(g.kairos_state['parameters']),
-            'reference_type':'O2_ANCHORED_TO_WEEKLY_CL_O1',
+            'reference_type':'O2_ANCHORED_TO_CL_AND_MACRO_O1',
             'notes':['Retrocesos simulados 38.2%, 50%, 61.8% y 78.6%; máximo USDT físico menos ReservaTrading QF, sin tope de 25% P.',
                'Las columnas históricas C1 Fib 50% y C2 Fib 61.8% se presentan como O2C2 y O2C3; no son órdenes activas.',
-               'CL/O1 provienen de referencias publicadas o candidatos semanales UTC; no se infieren inversamente desde Fibonacci.',
+               'O1 propuesto se calcula como retroceso entre el CH anterior y el CL del nuevo ciclo.',
                'O2/O3/O4/O5 son escenarios hipotéticos con parámetros ajustables; no son señales Elliott ni objetivos aprobados.',
                'La simulación de Forecast NO calcula BTC acumulado oficial ni probabilidades. Sin órdenes ni fills.']}
 
@@ -2611,7 +2626,7 @@ def _deployed_asset_status():
         'config_admin_login': ('templates/admin_login.html', ('login_csrf', 'settings_tab', 'Acceso administrativo')),
         'mobile_no_tooltips': ('static/tooltips.js', ("(hover: none) and (pointer: coarse)", "node.removeAttribute('title')", "node.setAttribute('title',previousTitles.get(node))")),
         'forecast_published_pivot_locks': ('static/forecast_fibo_plan.js', ("function wavePath(p,selectors)", "const approved=s=>s==='VALIDADO'||s==='CONFIRMADO'", 'fixed[wave]=price;locked.push(wave)')),
-        'forecast_locked_chart': ('templates/forecast.html', ('Fibo.wavePath(forecastReference(p),', "'data-wave-fixed':locked?'true':'false'", '🔒 ${r.statuses[key]}')),
+        'forecast_locked_chart': ('templates/forecast.html', ('Fibo.wavePath(p,{...selectors,o1:', "'data-wave-fixed':locked?'true':'false'", '🔒 ${r.statuses[key]}')),
         'forecast_spot_overlay_v2029': ('templates/forecast.html', ("class:'fc-spot-line'", "'data-spot-reference':spotSource", 'fc.generated_at', "validSpot?[...prices,spot]:prices")),
         'buy_post_fibo_weights': ('static/o2_sequential.js', ('postWeights','postCrypto','stageBudgets','unallocated','policy.stageBudgets')),
         'buy_postweight_semaphore': ('static/o2_sequential.js', ('function postBuySemaphore(', "state:'green'", "state:'amber'", "state:'red'", "state:'none'")),

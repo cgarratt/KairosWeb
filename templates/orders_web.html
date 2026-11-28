@@ -71,7 +71,7 @@
     {% set spot = leg.spot|default(none) if selected == 'HYPE' else (selected_row.price if selected_row else none) %}
     {% set spot_label = 'Hyperliquid Spot' if selected == 'HYPE' else spot_source %}
     <section class="panel orders-chart-card" aria-labelledby="orders-pivots-title">
-      <header><h3 id="orders-pivots-title">Tramo semanal · {{ selected }}</h3><span>{{ leg.currency }}</span></header>
+      <header><h3 id="orders-pivots-title">Tramo semanal · {{ selected }}</h3><div>{% if plan and not plan.locked %}<span class="badge {{ 'danger' if plan.selling else 'ok' }}">{{ 'VENDER' if plan.selling else 'COMPRAR' }} · SUGERENCIA</span>{% endif %} <span>{{ leg.currency }}</span></div></header>
       {% set levels = [
         {'label':'P1', 'price':p1.price if p1 else none, 'reference':p1.date[:10] ~ ' UTC' if p1 else ''},
         {'label':'P2' ~ (' · provisional' if leg.breakout else ''), 'price':p2.price if p2 else none, 'reference':p2.date[:10] ~ ' UTC' if p2 else ''},

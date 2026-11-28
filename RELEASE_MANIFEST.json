@@ -1,15 +1,15 @@
 {
   "product": "KairosWeb",
-  "version": "4.8.23",
-  "base": "4.8.22",
+  "version": "4.8.26",
+  "base": "4.8.25",
   "status": "SOURCE_RELEASE",
   "deployed": false,
   "github_published": false,
   "master_modified": false,
   "schema_version": "5.0.0",
-  "validation": "VALIDACION_RELEASE_v4_8_23.json",
-  "scope": "FORECAST_O1_FIBONACCI_SELECTOR",
-  "web_compatible": "4.8.23",
+  "validation": "VALIDACION_RELEASE_v4_8_26.json",
+  "scope": "SETTINGS_DISABLED_RESERVE_COMPATIBILITY",
+  "web_compatible": "4.8.26",
   "gpt_compatible": "1.3.22",
   "release_notes": "README.md"
 }

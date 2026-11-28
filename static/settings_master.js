@@ -407,16 +407,18 @@
     const v=Number(text);if(!Number.isFinite(v)||v<0||v>100)throw Error('Porcentaje fuera de 0–100: '+key);return v/100;
   }
   const goalTiers = () => Object.keys(state?.sections?.portfolio_goals?.tiers || {});
+  const reserveDisabled = () => state?.sections?.portfolio_goals?.balancer_reserve_disabled === true;
   function collectGoals(){
     const p={group:'portfolio',crypto:goalRead('portfolio.crypto'),liquidity:goalRead('portfolio.liquidity')};
     const t={group:'tiers',...Object.fromEntries(goalTiers().map(tier=>[tier,goalRead('tiers.'+tier)]))};
-    const l={group:'liquidity',usdt:goalRead('liquidity_mix.usdt'),balancer:goalRead('liquidity_mix.balancer'),trading:goalRead('liquidity_mix.trading')};
+    const l={group:'liquidity'};
+    if(!reserveDisabled()) Object.assign(l,{usdt:goalRead('liquidity_mix.usdt'),balancer:goalRead('liquidity_mix.balancer'),trading:goalRead('liquidity_mix.trading')});
     const c=goalTiers().map(tier=>({group:'custody',tier,hodl:goalRead('custody.'+tier+'.hodl'),core:goalRead('custody.'+tier+'.core'),exchange:goalRead('custody.'+tier+'.exchange')}));
-    for(const [name,vals] of [['Cripto/Liquidez',[p.crypto,p.liquidity]],['Tiers',goalTiers().map(tier=>t[tier])],['Liquidez/Reservas',[l.usdt,l.balancer,l.trading]],...c.map(x=>['Custodia '+x.tier,[x.hodl,x.core,x.exchange]])]){
+    for(const [name,vals] of [['Cripto/Liquidez',[p.crypto,p.liquidity]],['Tiers',goalTiers().map(tier=>t[tier])],...(reserveDisabled()?[]:[['Liquidez/Reservas',[l.usdt,l.balancer,l.trading]]]),...c.map(x=>['Custodia '+x.tier,[x.hodl,x.core,x.exchange]])]){
       if(Math.abs(vals.reduce((a,b)=>a+b,0)-1)>1e-8)throw Error(name+' debe sumar exactamente 100%.');
     }
     if(body.querySelector('[data-goal="reserve_caps.balancer"]')){l.balancer_cap=goalRead('reserve_caps.balancer');l.trading_cap=goalRead('reserve_caps.trading');}
-    l.balancer_min_o2_o4=goalRead('balancer_min_o2_o4_fraction');
+    if(!reserveDisabled())l.balancer_min_o2_o4=goalRead('balancer_min_o2_o4_fraction');
     const base=state.sections.portfolio_goals.token_targets;
     const tokenTargets=base.map(r=>({token:r.token,tier:r.tier,target:goalRead('token.'+r.token)}));
     const tierTotals=Object.fromEntries(goalTiers().map(tier=>[tier,tokenTargets.filter(r=>r.tier===tier).reduce((a,r)=>a+r.target,0)]));
@@ -429,7 +431,7 @@
     inp.setAttribute('aria-label',label);inp.addEventListener('input',updateGoalTotals);holder.append(inp);return holder;
   }
   function updateGoalTotals(){totals.replaceChildren();const summaries=[];let valid=true;
-    for(const [label,keys] of [['Cripto + Liquidez',['portfolio.crypto','portfolio.liquidity']],['Tiers',goalTiers().map(tier=>'tiers.'+tier)],['Liquidez y reservas',['liquidity_mix.usdt','liquidity_mix.balancer','liquidity_mix.trading']],
+    for(const [label,keys] of [['Cripto + Liquidez',['portfolio.crypto','portfolio.liquidity']],['Tiers',goalTiers().map(tier=>'tiers.'+tier)],...(reserveDisabled()?[]:[['Liquidez y reservas',['liquidity_mix.usdt','liquidity_mix.balancer','liquidity_mix.trading']]]),
       ...goalTiers().map(t=>['Custodia '+t,['custody.'+t+'.hodl','custody.'+t+'.core','custody.'+t+'.exchange']])]){
       try{const total=keys.reduce((acc,k)=>acc+goalRead(k),0)*100;const ok=Math.abs(total-100)<1e-6;valid=valid&&ok;summaries.push({label,total,ok});}
       catch(_){valid=false;summaries.push({label,total:NaN,ok:false});}
@@ -452,10 +454,10 @@
       try{goalRead('reserve_caps.balancer');goalRead('reserve_caps.trading');}
       catch(_){valid=false;}
     }
-    try{goalRead('balancer_min_o2_o4_fraction');}catch(_){valid=false;}
+    if(!reserveDisabled())try{goalRead('balancer_min_o2_o4_fraction');}catch(_){valid=false;}
     const panel=el('div','settings-total-panel goal-sums');summaries.forEach(x=>panel.append(el('span',x.ok?'valid-value':'invalid-value',x.label+': '+(Number.isFinite(x.total)?x.total.toFixed(2)+'%':'N/D')+' / 100%')));totals.append(panel);
     const m=body.querySelector('#goal-preview');
-    if(state){
+    if(state&&!reserveDisabled()){
       const total=Number(state.sections.portfolio_goals.usdt_physical_actual);
       const free=Number(state.sections.portfolio_goals.usdt_operating_actual);
       try{
@@ -470,8 +472,9 @@
       const entries=collectGoals(),g=entries[0],t=entries[1],liq=entries[2],cus=entries.slice(3,-1);
       const targets=entries.at(-1).targets.map(r=>({token:r.token,percent:100*r.target}));
       const h=Object.fromEntries(cus.map(r=>[r.tier,r]));const protectedShare=goalTiers().reduce((sum,tier)=>sum+t[tier]*(h[tier].hodl+h[tier].core),0);
-      const totals=[g.crypto*protectedShare,g.crypto*(1-protectedShare),g.liquidity*(liq.usdt+liq.balancer),g.liquidity*liq.trading];
-      m.replaceChildren(el('strong','',`Vista previa: HODL/Core ${(totals[0]*100).toFixed(2)}%, Exchange ${(totals[1]*100).toFixed(2)}%, Liquidez/Reserva Balancer ${(totals[2]*100).toFixed(2)}%, ReservaTrading ${(totals[3]*100).toFixed(2)}% del patrimonio objetivo.`),
+      const distribution=reserveDisabled()?`Liquidez total ${(100*g.liquidity).toFixed(2)}%`:
+        `Liquidez/Reserva Balancer ${(100*g.liquidity*(liq.usdt+liq.balancer)).toFixed(2)}%, ReservaTrading ${(100*g.liquidity*liq.trading).toFixed(2)}%`;
+      m.replaceChildren(el('strong','',`Vista previa: HODL/Core ${(100*g.crypto*protectedShare).toFixed(2)}%, Exchange ${(100*g.crypto*(1-protectedShare)).toFixed(2)}%, ${distribution} del patrimonio objetivo.`),
       el('p','settings-hint','Objetivos por token derivados (manga cripto): '+targets.map(x=>x.token+' '+x.percent.toFixed(2)+'%').join(' · ')));
     }else if(m)m.textContent='Completa las validaciones de Tier, custodia y los tokens activos para generar la vista previa.';
     save.disabled=!state?.is_admin||!state?.write_configured||!valid;
@@ -479,21 +482,30 @@
   function drawGoals(){
     const g=state.sections.portfolio_goals;
     for(const group of GOAL_GROUPS){
+      if(reserveDisabled()&&group.id==='liquidity_mix')continue;
       const card=el('section','goal-card');card.append(el('h4','',group.title),el('p','settings-hint',group.caption));
       const row=el('div','goal-grid');const values=group.id==='portfolio'?g.portfolio:group.id==='tiers'?g.tiers:g.liquidity_mix;
       (group.id==='tiers'?goalTiers().map(tier=>[tier,'Tier '+tier.slice(1)]):group.fields).forEach(([key,label])=>row.append(goalInput(group.id+'.'+key,values[key],label+' (%)')));
       card.append(row);body.append(card);
     }
-    const assignment=el('section','goal-card');assignment.append(el('h4','','Reservas y topes del portafolio'),
-      el('p','settings-hint','Balancer = menor entre su porcentaje de liquidez y su tope del portafolio. Trading = menor entre su porcentaje de liquidez y su tope del portafolio. Los topes se calculan con Spot vigente en Balancer. QF real permanece protegido.'));
-    const value=el('strong','goal-derived-amount');value.id='balancer-derived-amount';
-    assignment.append(value,el('p','settings-hint',`USDT físico: ${money(g.usdt_physical_actual)} · USDT fuera de QF: ${money(g.usdt_operating_actual)} · ${g.liquidity_mix_published?'Porcentaje publicado en MASTER':'Porcentaje en borrador; pendiente de publicación'}`));body.append(assignment);
-    if(g.reserve_caps && Number.isFinite(g.reserve_caps.balancer) && Number.isFinite(g.reserve_caps.trading)){
-      const row=el('div','goal-grid');
-      row.append(goalInput('reserve_caps.balancer',g.reserve_caps.balancer,'Tope Balancer (% del portafolio)'),goalInput('reserve_caps.trading',g.reserve_caps.trading,'Tope Trading (% del portafolio)'));
-      assignment.append(row,el('p','settings-hint','Límites independientes entre 0% y 100%; no tienen que sumar 100%. Se publican junto con los demás objetivos.'));
+    if(reserveDisabled()){
+      const policy=el('section','goal-card');
+      policy.append(el('h4','','Reservas del portafolio'),
+        el('strong','','Reserva automática Balancer desactivada · 0 USDT asignados'),
+        el('p','settings-hint',`USDT físico: ${money(g.usdt_physical_actual)} · USDT fuera de QF: ${money(g.usdt_operating_actual)}`));
+      body.append(policy);
+    }else{
+      const assignment=el('section','goal-card');assignment.append(el('h4','','Reservas y topes del portafolio'),
+        el('p','settings-hint','Balancer = menor entre su porcentaje de liquidez y su tope del portafolio. Trading = menor entre su porcentaje de liquidez y su tope del portafolio. Los topes se calculan con Spot vigente en Balancer. QF real permanece protegido.'));
+      const value=el('strong','goal-derived-amount');value.id='balancer-derived-amount';
+      assignment.append(value,el('p','settings-hint',`USDT físico: ${money(g.usdt_physical_actual)} · USDT fuera de QF: ${money(g.usdt_operating_actual)} · ${g.liquidity_mix_published?'Porcentaje publicado en MASTER':'Porcentaje en borrador; pendiente de publicación'}`));body.append(assignment);
+      if(g.reserve_caps && Number.isFinite(g.reserve_caps.balancer) && Number.isFinite(g.reserve_caps.trading)){
+        const row=el('div','goal-grid');
+        row.append(goalInput('reserve_caps.balancer',g.reserve_caps.balancer,'Tope Balancer (% del portafolio)'),goalInput('reserve_caps.trading',g.reserve_caps.trading,'Tope Trading (% del portafolio)'));
+        assignment.append(row,el('p','settings-hint','Límites independientes entre 0% y 100%; no tienen que sumar 100%. Se publican junto con los demás objetivos.'));
+      }
+      assignment.append(goalInput('balancer_min_o2_o4_fraction',g.balancer_min_o2_o4_fraction,'Umbral liquidez sin QF (% del portafolio)'),el('p','settings-hint','Se compara (liquidez total − QF) / valor actual del portafolio, antes de descontar reservas y compromisos. Por debajo del umbral, Balancer libera su reserva no comprometida; en igualdad o por encima conserva la asignación normal. Las órdenes confirmadas siguen protegidas y no se cancelan.'));
     }
-    assignment.append(goalInput('balancer_min_o2_o4_fraction',g.balancer_min_o2_o4_fraction,'Umbral liquidez sin QF (% del portafolio)'),el('p','settings-hint','Se compara (liquidez total − QF) / valor actual del portafolio, antes de descontar reservas y compromisos. Por debajo del umbral, Balancer libera su reserva no comprometida; en igualdad o por encima conserva la asignación normal. Las órdenes confirmadas siguen protegidas y no se cancelan.'));
     const cust=el('section','goal-card');cust.append(el('h4','','4. Custodia por Tier'),el('p','settings-hint','Cada Tier suma 100% entre HODL, Core y Exchange. Son metas, no transferencias.'));
     goalTiers().forEach(t=>{
       const row=el('div','goal-grid');row.append(el('strong','goal-tier',t));
@@ -517,7 +529,7 @@
     }
     body.append(tokens);
     const preview=el('section','goal-preview');preview.id='goal-preview';body.append(preview);
-    body.append(el('p','settings-hint',g.liquidity_mix_published?
+    if(!reserveDisabled())body.append(el('p','settings-hint',g.liquidity_mix_published?
       'Reparto de liquidez publicado en 12_PARAMETROS_KAIROS. Reserva Balancer calculada automáticamente desde el porcentaje publicado y el USDT físico. ReservaTrading no altera el saldo físico de Quantfury.':
       'Borrador inicial de reservas 70/20/10 tomado de tu distribución propuesta: AÚN NO PUBLICADO. Requiere autorización administrativa y publicación para ser operativo como objetivo.'));
     updateGoalTotals();
@@ -577,7 +589,7 @@
         const out=el('button','tiny-control','Cerrar sesión');out.type='button';out.addEventListener('click',async()=>{
           try{await api('/admin/logout',{},state.csrf_token);window.location.assign('/admin/login');}catch(e){message('Error: '+e.message);}});hint.append(out);
       }
-      save.disabled=!data.is_admin||!data.write_configured;
+      if(tab!=='portfolio_goals')save.disabled=!data.is_admin||!data.write_configured;
       message(!data.write_configured?'Sin permisos de escritura configurados. Solo consulta.':data.is_admin?'Listo. Modifica los valores y pulsa Guardar cambios.':'Consulta activa; inicia sesión administrativa para guardar.');
     return data;
     }catch(e){state=null;draw();message('DATA ERROR: '+e.message);if(expectedSnapshot)throw e;}
@@ -605,7 +617,7 @@
     }catch(e){message('NO VALIDADO: '+e.message);return;}
     const accepted=window.confirm(tab==='pivots'
       ? '¿Validar propuesta de pivotes por onda? Las confirmaciones publicadas serán inmutables y aplicarán a todos los modos.'
-      : tab==='portfolio_goals'?'Se validarán seis sumas al 100%, los 12 targets y la custodia de los Tiers. No cambiarán unidades ni USDT físicos. ¿Revisar propuesta?': 'Se validará y publicará una nueva revisión auditada de Google Sheets. ¿Continuar?');if(!accepted)return;
+      : tab==='portfolio_goals'?'Se validarán los objetivos activos y la custodia de los Tiers. No cambiarán unidades ni USDT físicos. ¿Revisar propuesta?': 'Se validará y publicará una nueva revisión auditada de Google Sheets. ¿Continuar?');if(!accepted)return;
     save.disabled=true;message('Validando integridad, publicando y recargando el Master…');
     try{
       const req={expected_snapshot_id:state.snapshot_id,section:tab,entries,evidence};
@@ -619,7 +631,7 @@
       }else res=await api('/api/settings/save',req,state.csrf_token);
       message(`PUBLICADO: ${res.snapshot_id}. ${res.written_fields} campos auditados. Recargando…`);
       await load(res.snapshot_id);message(`Guardado confirmado en Google Sheets: ${res.snapshot_id}. KairosGPT leerá esta revisión en la siguiente ejecución.`);
-    }catch(e){message('NO PUBLICADO / VERIFICAR: '+e.message);}finally{save.disabled=!state?.is_admin||!state?.write_configured;}
+    }catch(e){message('NO PUBLICADO / VERIFICAR: '+e.message);}finally{if(tab==='portfolio_goals'&&state)updateGoalTotals();else save.disabled=!state?.is_admin||!state?.write_configured;}
   });
   function applyPivotCandidate(rec){
     if(!rec||!state||!Array.isArray(state.sections?.pivots))return;

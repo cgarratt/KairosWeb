@@ -20,6 +20,7 @@
 {% if leg %}
 <section class="panel">
 <h3>Tramo semanal · {{ selected }}</h3>
+{% if plan and not plan.locked %}<span class="badge {{ 'danger' if plan.selling else 'ok' }}">{{ 'VENDER' if plan.selling else 'COMPRAR' }} · SUGERENCIA</span>{% endif %}
 <p>Simulación Fibonacci · {{ leg.currency }} · Sin efecto sobre el MASTER ni las órdenes.</p>
 {% if selected != 'HYPE' and selected_row %}<p>Spot {{ number(selected_row.price) }} USDT · {{ spot_source }}</p>
 {% elif leg.spot %}<p>Spot {{ number(leg.spot) }} USDC · Hyperliquid · {{ leg.spot_observed }} UTC</p>{% endif %}

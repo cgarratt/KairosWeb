@@ -9,7 +9,26 @@ from math import isfinite
 from structural_outliers import virtual_flash_cl
 
 TOKENS = ('BTC','ETH','SOL','LINK','HYPE','HBAR','SUI','ONDO','PUMPFUN','PLUME','VIRTUAL','PEPE')
+PRE_RESET_MACRO_A1 = "'27_PIVOTES_ANTES_20261121'!A21:Q33"
 ARCHIVE_A1 = "'07_PIVOTES'!A21:Q33"
+
+# User-reviewed CH references for Forecast, recorded 2026-11-28.
+FORECAST_CH_OVERRIDES = {
+    'HYPE': {
+        'cycle_high': 97.98,
+        'ch_date': None,
+        'market': 'HYPE/USDC',
+        'user_cycle_high': True,
+        'record_origin': 'Referencia indicada · fecha semanal pendiente',
+    },
+    'ONDO': {
+        'cycle_high': 2.145,
+        'ch_date': '2024-12-16',
+        'market': 'ONDO/USDT',
+        'user_cycle_high': True,
+        'record_origin': 'Referencia indicada · inicio de semana UTC',
+    },
+}
 
 
 def _num(value):

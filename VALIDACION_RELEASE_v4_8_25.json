@@ -1,0 +1,14 @@
+{
+  "status": "PASS_LOCAL",
+  "patch_compatible_from": "4.8.23",
+  "checks": [
+    "forecast_ch_hype_97_98_usdc_pending_week",
+    "forecast_ch_ondo_2_145_usdt_week_2024_12_16",
+    "forecast_api_payload_with_both_ch",
+    "other_tokens_use_archive",
+    "o1_recalculation_38_2",
+    "invalid_ch_date_rejected",
+    "health_release_assets"
+  ],
+  "deployed": false
+}

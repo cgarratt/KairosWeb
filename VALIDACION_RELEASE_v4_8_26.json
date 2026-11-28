@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LOCAL",
+  "patch_compatible_from": "4.8.23",
+  "checks": [
+    "reproduced_settings_error_with_published_policy",
+    "settings_data_when_balancer_disabled",
+    "active_policy_remains_validated",
+    "non_reserve_objectives_preview_only",
+    "disabled_reserve_edits_rejected",
+    "chromium_settings_tabs_and_goal_totals",
+    "health_release_assets"
+  ],
+  "master_modified": false,
+  "deployed": false
+}

@@ -486,25 +486,32 @@ def portfolio_goals_data(raw):
     crypto=(base['HODL + Core']+base['Exchange'])/capital
     liquidity=(base['Liquidez']+base['Trading'])/capital
     params={r[1]:r for r in raw[SHEETS['parameters']][1:] if len(r)>5 and r[1]}
-    complete=all(k in params for k in GOAL_LIQ_KEYS.values())
-    if complete:
-        liq={name:float(params[key][2]) for name,key in GOAL_LIQ_KEYS.items()}
-        if any(params[key][5]!='APROBADO' for key in GOAL_LIQ_KEYS.values()) or abs(sum(liq.values())-1)>1e-8 or any(v<0 or v>1 for v in liq.values()):
-            raise SettingsError('El reparto de liquidez publicado es inválido')
-    elif any(k in params for k in GOAL_LIQ_KEYS.values()):
-        raise SettingsError('Reparto de liquidez publicado incompleto')
-    else:liq=GOAL_LIQ_DRAFT.copy()
     physical=sum(float(r[1]) for r in raw[SHEETS['liquidity']][1:] if len(r)>2 and r[2] in ('OPERATIVO','TRADING_QF'))
     operating=sum(float(r[1]) for r in raw[SHEETS['liquidity']][1:] if len(r)>2 and r[2]=='OPERATIVO')
-    from liquidity_reserves import derive_balancer_allocation, LiquidityPolicyError, reserve_caps_from_master
+    from liquidity_reserves import (LiquidityPolicyError, balancer_reserve_disabled,
+                                    reserve_caps_from_master, balancer_purchase_threshold)
+    policy = {key: {'value': row[2], 'status': row[5]} for key, row in params.items()}
     try:
-        reserve_caps_from_master({k:{'value':r[2],'status':r[5]} for k,r in params.items()})
-        assignment=min(round(physical*liq['balancer'],2),operating) if complete else 0.
+        disabled = balancer_reserve_disabled(policy)
+        if disabled:
+            liq, complete, assignment, min_o2, caps = None, False, 0., None, {}
+        else:
+            complete=all(k in params for k in GOAL_LIQ_KEYS.values())
+            if complete:
+                liq={name:float(params[key][2]) for name,key in GOAL_LIQ_KEYS.items()}
+                if any(params[key][5]!='APROBADO' for key in GOAL_LIQ_KEYS.values()) or abs(sum(liq.values())-1)>1e-8 or any(not 0<=v<=1 for v in liq.values()):
+                    raise SettingsError('El reparto de liquidez publicado es inválido')
+            elif any(k in params for k in GOAL_LIQ_KEYS.values()):
+                raise SettingsError('Reparto de liquidez publicado incompleto')
+            else:
+                liq=GOAL_LIQ_DRAFT.copy()
+            caps=reserve_caps_from_master(policy) or {}
+            min_o2=balancer_purchase_threshold(policy)
+            assignment=min(round(physical*liq['balancer'],2),operating) if complete else 0.
     except LiquidityPolicyError as exc:
         raise SettingsError(str(exc)) from exc
-    from liquidity_reserves import balancer_purchase_threshold
-    min_o2=balancer_purchase_threshold({k:{'value':r[2],'status':r[5]} for k,r in params.items()})
-    return {'balancer_min_o2_o4_fraction':min_o2,'balancer_min_o2_o4_published':'BALANCER_MIN_O2_O4_PORTFOLIO_FRACTION' in params,
+    return {'balancer_reserve_disabled':disabled, 'balancer_min_o2_o4_fraction':min_o2,
+            'balancer_min_o2_o4_published':not disabled and 'BALANCER_MIN_O2_O4_PORTFOLIO_FRACTION' in params,
             'portfolio':{'crypto':crypto,'liquidity':liquidity},'tiers':tiers,
             'liquidity_mix':liq,'custody':custody,'liquidity_mix_published':complete,
             'token_targets':[{'token':r[0],'tier':r[2],'target':float(r[3])} for r in active],
@@ -512,8 +519,8 @@ def portfolio_goals_data(raw):
             'usdt_operating_actual':operating, 'usdt_physical_actual':physical,
             'balancer_assigned_usdt':assignment,
             'balancer_assignment_published':complete,
-            'reserve_caps': {name:float(params[key][2]) for name,key in {'balancer':'BALANCER_MAX_PORTFOLIO_FRACTION','trading':'TRADING_MAX_PORTFOLIO_FRACTION'}.items() if key in params and params[key][5]=='APROBADO'},
-            'balancer_assignment_source':'BASE_BEFORE_SPOT_CAP' if complete else 'PENDING_APPROVAL'}
+            'reserve_caps': caps,
+            'balancer_assignment_source':'DISABLED' if disabled else ('BASE_BEFORE_SPOT_CAP' if complete else 'PENDING_APPROVAL')}
 
 
 def _goal_fraction(value,label):
@@ -547,10 +554,15 @@ def _goal_entries(entries, published):
         raise SettingsError('Faltan grupos de objetivos o custodias')
     portfolio={f:_goal_fraction(groups['portfolio'].get(f),'Portafolio '+f) for f in ('crypto','liquidity')}
     tiers={t:_goal_fraction(groups['tiers'].get(t), 'Peso '+t) for t in active_tiers}
-    liquid={f:_goal_fraction(groups['liquidity'].get(f),'Liquidez '+f) for f in ('usdt','balancer','trading')}
+    liquid=None
+    if published['balancer_reserve_disabled']:
+        if set(groups['liquidity']) != {'group'}:
+            raise SettingsError('La política publicada tiene desactivados estos parámetros de reserva')
+    else:
+        liquid={f:_goal_fraction(groups['liquidity'].get(f),'Liquidez '+f) for f in ('usdt','balancer','trading')}
+        _goal_sum('Liquidez / Reservas',list(liquid.values()))
     _goal_sum('Cripto vs Liquidez',list(portfolio.values()))
     _goal_sum('Distribución por Tier',list(tiers.values()))
-    _goal_sum('Liquidez / Reservas',list(liquid.values()))
     for t,vals in custody.items():_goal_sum('Custodia '+t,list(vals.values()))
     if 'balancer_allocated_usdt' in groups['liquidity']:
         raise SettingsError('La reserva Balancer se deriva automáticamente del porcentaje; no se admite monto manual')
@@ -601,7 +613,8 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
         seen.add(k);_set(b,name,row,col,value);updates.append((name,row,col,value))
     positions={r[0]:i for i,r in enumerate(b[SHEETS['positions']]) if r and r[0] in ('BTC','ETH','SOL','LINK','HYPE','HBAR','SUI','ONDO','PUMPFUN','PLUME','VIRTUAL','PEPE')}
     if category=='portfolio_goals':
-        portfolio, tier_shares,liq_mix,custody_shares,token_targets=_goal_entries(entries, portfolio_goals_data(raw))
+        published_goals=portfolio_goals_data(raw)
+        portfolio, tier_shares,liq_mix,custody_shares,token_targets=_goal_entries(entries, published_goals)
         liquid_entry=next(e for e in entries if e['group']=='liquidity')
         for field,key in [('balancer_cap','BALANCER_MAX_PORTFOLIO_FRACTION'),
                           ('trading_cap','TRADING_MAX_PORTFOLIO_FRACTION')]:
@@ -638,35 +651,51 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
             row=_find_row(b,'custody',tier)
             for col,k in [(1,'hodl'),(2,'core'),(3,'exchange')]:
                 if abs(float(_get(b,'custody',row,col))-parts[k])>1e-11:change('custody',row,col,parts[k])
-        # 08_INTEGRAL remains target-only and is recalculated for compatibility
-        # with the historical goal table; registered C/E historical cells stay untouched.
-        base=_numeric(_get(b,'integral',_find_row(b,'integral','Capital inicial histórico'),1),'capital histórico')
-        protected=sum(tier_shares[t]*(custody_shares[t]['hodl']+custody_shares[t]['core']) for t in tier_shares)
-        allocations={'HODL + Core':base*portfolio['crypto']*protected,
-                     'Exchange':base*portfolio['crypto']*(1-protected),
-                     'Liquidez':base*portfolio['liquidity']*(liq_mix['usdt']+liq_mix['balancer']),
-                     'Trading':base*portfolio['liquidity']*liq_mix['trading']}
-        values={key:round(amount,2) for key,amount in allocations.items()}
-        values['Exchange']=round(values['Exchange']+(base-sum(values.values())),2)
-        for segment,amount in values.items():
-            row=_find_row(b,'integral',segment)
-            if abs(float(_get(b,'integral',row,1))-amount)>1e-8:change('integral',row,1,amount)
+        strategic_changed = any(
+            abs(old[key]-value)>1e-11 for old, new in (
+                (published_goals['portfolio'], portfolio), (published_goals['tiers'], tier_shares),
+                *((published_goals['custody'][tier], shares) for tier, shares in custody_shares.items()),
+            ) for key, value in new.items()
+        )
+        if liq_mix is not None or strategic_changed:
+            # 08_INTEGRAL remains target-only and is recalculated for compatibility
+            # with the historical goal table; registered C/E historical cells stay untouched.
+            base=_numeric(_get(b,'integral',_find_row(b,'integral','Capital inicial histórico'),1),'capital histórico')
+            protected=sum(tier_shares[t]*(custody_shares[t]['hodl']+custody_shares[t]['core']) for t in tier_shares)
+            if liq_mix is None:
+                # Keep the historical Liquidez/Trading split inside the strategic objective.
+                liquid_target = float(_get(b,'integral',_find_row(b,'integral','Liquidez'),1))
+                trading_target = float(_get(b,'integral',_find_row(b,'integral','Trading'),1))
+                total_target = liquid_target + trading_target
+                trading_share = trading_target / total_target if total_target else 0.
+            else:
+                trading_share = liq_mix['trading']
+            allocations={'HODL + Core':base*portfolio['crypto']*protected,
+                         'Exchange':base*portfolio['crypto']*(1-protected),
+                         'Liquidez':base*portfolio['liquidity']*(1-trading_share),
+                         'Trading':base*portfolio['liquidity']*trading_share}
+            values={key:round(amount,2) for key,amount in allocations.items()}
+            values['Exchange']=round(values['Exchange']+(base-sum(values.values())),2)
+            for segment,amount in values.items():
+                row=_find_row(b,'integral',segment)
+                if abs(float(_get(b,'integral',row,1))-amount)>1e-8:change('integral',row,1,amount)
         # Store the previously missing liquidity split as a SINGLE complete
         # approval, instead of guessing that Balancer's executable floor equals
         # its strategic planning percentage.
-        for part,key in GOAL_LIQ_KEYS.items():
+        for part,value in (liq_mix or {}).items():
+            key=GOAL_LIQ_KEYS[part]
             try:row=_find_row(b,'parameters',key,column=1)
             except SettingsError:
                 row=len(b[SHEETS['parameters']])
                 last_row=int(re.search(r'[A-Z]+(\d+)$',SHEETS['parameters']).group(1))
                 if row+4>last_row:raise SettingsError('Sin espacio en el rango de lectura de 12_PARAMETROS_KAIROS')
-                metadata=['GESTION_PORTAFOLIO',key,liq_mix[part],'number','fraction_liquidity',
+                metadata=['GESTION_PORTAFOLIO',key,value,'number','fraction_liquidity',
                           'APROBADO','PLANIFICACION','KairosWeb Settings · '+evidence.strip()[:100],
                           'Porcentaje objetivo de liquidez; NO acredita reservas ni altera reglas de ejecución.', 'ALTA']
                 for col,val in enumerate(metadata):change('parameters',row,col,val)
             else:
                 if _get(b,'parameters',row,5)!='APROBADO':raise SettingsError(key+': no está aprobado')
-                if abs(float(_get(b,'parameters',row,2))-liq_mix[part])>1e-11:change('parameters',row,2,liq_mix[part])
+                if abs(float(_get(b,'parameters',row,2))-value)>1e-11:change('parameters',row,2,value)
         # New v2.0.41: approved % of physical USDT is the sole budget source.
         # BALANCER_RESERVE_ASSIGNED_USDT can remain a Sheets calculated display
         # cell, but MUST NOT be manually overwritten during goal publication.
@@ -918,11 +947,12 @@ def prepare_changes(raw, category, entries, *, evidence, as_of_date=None):
     # Update parameter parse_master O5 policy contract handled by validator.
     try:state=parse_master(b)
     except SheetDataError as exc:raise SettingsError('Validación del Master falló: '+str(exc)) from exc
-    from liquidity_reserves import reserve_caps_from_master, liquidity_allocation, LiquidityPolicyError
+    from liquidity_reserves import (balancer_reserve_disabled, balancer_purchase_threshold,
+                                    reserve_caps_from_master, liquidity_allocation, LiquidityPolicyError)
     try:
-        reserve_caps_from_master(state['parameters'])
-        from liquidity_reserves import balancer_purchase_threshold
-        balancer_purchase_threshold(state['parameters'])
+        if not balancer_reserve_disabled(state['parameters']):
+            reserve_caps_from_master(state['parameters'])
+            balancer_purchase_threshold(state['parameters'])
         # All real funds must reconcile. No proposed reduction of QF creates cash.
         physical=state['snapshot']['physical_total_USDT']
         qf=state['snapshot']['trading_real_fixed_USDT']
