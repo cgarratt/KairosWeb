@@ -1,0 +1,12 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "chromium_desktop_and_mobile",
+    "previous_ch_before_cl_on_same_price_scale",
+    "separate_ch_cl_segment",
+    "ch_follows_token_not_fib_ratio",
+    "spot_overlay_keeps_matching_currency",
+    "health_release_assets"
+  ],
+  "deployed": false
+}

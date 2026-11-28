@@ -23,6 +23,8 @@
 
 .fc-muted{font-size:0.75rem;color:#667993}.fc-warning{border:1px solid #f2d69e;border-radius:12px;background:#fff9e9;padding:12px 15px;color:#845700;font-size:0.8125rem;margin:12px 0}
 .fc-chart{width:100%;height:490px;border:1px solid #dfebf6;border-radius:15px;background:linear-gradient(#fafcff,#f1f7ff)}
+.fc-previous-ch-line{stroke:var(--muted);stroke-width:2;stroke-dasharray:5 5;vector-effect:non-scaling-stroke}
+.fc-previous-ch-marker{fill:var(--panel);stroke:var(--muted);stroke-width:2}
 .fc-line{stroke:#3276cc;stroke-width:3;fill:none;stroke-linejoin:round}.fc-dot{fill:#2680d5;stroke:white;stroke-width:2}
 .fc-spot-line{stroke:#db8640;stroke-width:2;stroke-dasharray:9 6;vector-effect:non-scaling-stroke}.fc-spot-label{fill:#db8640;font-size:0.75rem;font-weight:800}
 .fc-legend{font-size:0.75rem;color:#536b8a;line-height:1.6}
@@ -142,12 +144,19 @@ function drawCurve(waves){
  // Same explicitly identified Spot MCP observation used by this Forecast; never infer a price
  // from Fibo, archived pivots or another source. A missing quote is N/D.
  const position=fc.tokens.find(t=>t.token===choice.token);
- const spot=position?Number(position.price):NaN;
+ const anchors=fc.pivot_rows.find(row=>row.token===choice.token);
+ const currency=choice.token==='HYPE'?'USDC':'USDT';
+ const spot=position&&currency==='USDT'?Number(position.price):NaN;
  const validSpot=Number.isFinite(spot)&&spot>0;
+ const ch=Number(anchors?.cycle_high);
+ const hasCH=Number.isFinite(ch)&&ch>0;
  const prices=choice.values;
- const domain=validSpot?[...prices,spot]:prices;
+ const domain=[...prices];
+ if(validSpot)domain.push(spot);
+ if(hasCH)domain.push(ch);
  const lo=Math.min(...domain),hi=Math.max(...domain),span=(hi-lo)||1;
- const xx=i=>145+i*104, yy=n=>407-(n-lo)/span*340;
+ const xx=i=>145+(i+Number(hasCH))*520/(prices.length-1+Number(hasCH));
+ const yy=n=>407-(n-lo)/span*340;
  const axisDecimals=hi>=1000?0:hi>=1?2:hi>=0.01?4:8;
  const axisPrice=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:axisDecimals});
  // Use nice 1/2/5 scale increments for human-readable Y ticks.
@@ -172,6 +181,18 @@ function drawCurve(waves){
   const labelY=ySpot>390?ySpot-10:ySpot+17;
   node('text',{x:701,y:labelY,'text-anchor':'end',class:'fc-spot-label'},`Spot ${price(spot)}`);
  }
+ if(hasCH){
+  const x=xx(-1),y=yy(ch);
+  const [clX,clY]=points[0];
+  node('line',{x1:x,y1:y,x2:clX,y2:clY,class:'fc-previous-ch-line','data-ch-leg':''});
+  const label=`${choice.token} · CH anterior · ${price(ch)} ${currency}${anchors.ch_date?' · '+anchors.ch_date+' UTC':''}`;
+  const marker=node('circle',{cx:x,cy:y,r:7,class:'fc-previous-ch-marker','data-ch-reference':ch,tabindex:0,'aria-label':label});
+  const tip=document.createElementNS(ns,'title');
+  tip.textContent=label+(anchors.ch_source?' · '+anchors.ch_source:'');
+  marker.appendChild(tip);
+  node('text',{x,y:451,class:'wave-stage-label','text-anchor':'middle'},'CH anterior');
+  node('text',{x,y:Math.max(20,y-17),class:'wave-price-label','text-anchor':'middle'},price(ch));
+ }
  node('polyline',{points:points.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#2877c8','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'});
  points.forEach(([x,y],i)=>{
   const key=i===0?'cl':'o'+i,locked=choice.locked?.includes(key);
@@ -185,7 +206,7 @@ function drawCurve(waves){
   node('text',{x,y:Math.max(20,y-17),class:'wave-price-label','text-anchor':'middle'},price(prices[i]));
  });
  const fixed=choice.locked?.length?' · Fijos del Master: '+choice.locked.map(k=>k.toUpperCase()+' '+choice.statuses[k]).join(', '):'';
- $('chart-info').textContent=`${choice.token} · ${validSpot?'Spot MCP '+price(spot)+' ('+(fc.generated_at||'hora N/D')+')':'Spot MCP N/D'} · La línea punteada es referencia informativa, no onda ni pivote.${fixed} Sin órdenes ni cambios en pivotes publicados.`;
+ $('chart-info').textContent=`${choice.token} · ${validSpot?'Spot MCP '+price(spot)+' ('+(fc.generated_at||'hora N/D')+')':'Spot '+currency+' N/D'}${hasCH?' · Tramo punteado CH–CL del ciclo anterior':''}${fixed} Sin órdenes ni cambios en pivotes publicados.`;
 }
 
 
