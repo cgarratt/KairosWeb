@@ -1,0 +1,16 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "o1_o3_o5_identical_ratio_options",
+    "desktop_wave_selectors_same_row",
+    "o1_100_percent_preserves_reference",
+    "projected_o1_recalculates_waves_and_composition",
+    "weekly_reference_selection_preserved",
+    "validated_and_confirmed_o1_locked",
+    "missing_reference_shows_nd",
+    "health_release_assets",
+    "archive_integrity"
+  ],
+  "data": "published master and captured spot with synthetic weekly anchors in Chromium",
+  "deployed": false
+}

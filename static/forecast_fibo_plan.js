@@ -52,7 +52,12 @@
         fixed[wave]=price;locked.push(wave);statuses[wave]=status;dates[wave]=row.date||null;
       }else{statuses[wave]='PROPUESTO';dates[wave]=row.date||null;}
     }
-    const cl=fixed.cl??positive(p.cycle_low),o1=fixed.o1??positive(p.o1);
+    const cl=fixed.cl??positive(p.cycle_low),reference=fixed.o1??positive(p.o1);
+    const o1Ratio=selectors?.o1??1;
+    if(fixed.o1===undefined&&!SALE_OPTIONS.includes(o1Ratio))throw Error('FIBONACCI_O1_INVALIDO');
+    const o1=fixed.o1??(o1Ratio===1?reference:
+      cl!==null&&reference!==null&&reference>cl?cl+o1Ratio*(reference-cl):null);
+    if(fixed.o1===undefined&&o1Ratio!==1)dates.o1=null;
     if(cl===null||o1===null||o1<=cl)return {token:p.token,values:null,locked,statuses,dates,state:cl!==null&&o1!==null?'ANCLAS_INCOMPATIBLES':'N/D'};
     const f=wave=>{const r=Number(selectors?.[wave]);return Number.isFinite(r)&&r>0?r:null;};
     if(['o2','o3','o4','o5'].some(w=>fixed[w]===undefined&&f(w)===null))throw Error('FIBONACCI_CONTROL_INVALIDO');

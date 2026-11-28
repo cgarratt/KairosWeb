@@ -27,21 +27,33 @@
 
 </style>
 {% endblock %}
+{% macro extension_select(id, label, selected) %}
+<div class="fc-field">
+  <label for="{{ id }}">{{ label }}</label>
+  <select id="{{ id }}"{% if id == 'o1-choice' %} disabled aria-describedby="o1-status"{% endif %}>
+  {% for ratio, caption in [('0.382','38.2'),('0.5','50'),('0.618','61.8'),('0.786','78.6'),('1','100'),('1.272','127.2'),('1.618','161.8'),('2.618','261.8'),('3.618','361.8')] %}
+    <option value="{{ ratio }}"{% if ratio == selected %} selected{% endif %}>Fib {{ caption }}%</option>
+  {% endfor %}
+  </select>
+</div>
+{% endmacro %}
 {% block content %}
 <div class="grid">
 {% if not request.path.startswith('/pwa/') %}{% include '_wave_confirmed.html' %}{% endif %}
 <section class="panel span-12"><div class="fc-hero"><div><h2>Forecast · Ondas y retrocesos</h2><p class="sub">Tabla de referencias O2 y simulador Cycle Low → O5. Compras O2 y O4: hasta USDT físico menos ReservaTrading QF; ventas O3/O5: tramos Fibonacci del escenario. Datos históricos de referencia + escenarios hipotéticos. No representa pronósticos certificados.</p></div><span class="badge info">SIMULACIÓN · SIN ÓRDENES</span></div>
 
 <p class="footer-note">Referencia de niveles: {{ payload.o2_source }} · Cotizaciones Spot observadas: {{ payload.generated_at }} · Unidades snapshot: {{ payload.snapshot_note }}</p></section>
-<section class="panel span-12"><div class="fc-hero"><div><h2>Trayectoria del ciclo por token</h2><p class="sub">Los pivotes VALIDADO y CONFIRMADO conservan el precio publicado; sólo PROPUESTO admite cambios de escenario. Eje por etapas, no temporal. La línea punteada muestra el Spot del MCP y no es un pivote.</p></div><div class="fc-field" style="flex:0 0 190px"><label for="chart-token">Token</label><select id="chart-token">{% for row in payload.pivot_rows %}<option value="{{ row.token }}"{% if row.token == 'BTC' %} selected{% endif %}>{{ row.token }}</option>{% endfor %}</select></div><div class="fc-field" style="flex:0 1 300px"><label for="o1-choice">O1 proyectado</label><select id="o1-choice" disabled><option>N/D</option></select></div></div><div class="fc-controls">
+<section class="panel span-12"><div class="fc-hero"><div><h2>Trayectoria del ciclo por token</h2><p class="sub">Los pivotes VALIDADO y CONFIRMADO conservan el precio publicado; sólo PROPUESTO admite cambios de escenario. Eje por etapas, no temporal. La línea punteada muestra el Spot del MCP y no es un pivote.</p></div><div class="fc-field" style="flex:0 0 190px"><label for="chart-token">Token</label><select id="chart-token">{% for row in payload.pivot_rows %}<option value="{{ row.token }}"{% if row.token == 'BTC' %} selected{% endif %}>{{ row.token }}</option>{% endfor %}</select></div><div class="fc-field" style="flex:0 1 300px"><label for="o1-reference">Referencia semanal de O1</label><select id="o1-reference" disabled><option>N/D</option></select></div></div>
+<div class="fc-controls">
+{{ extension_select('o1-choice', 'O1 · proyección desde CL', '1') }}
 <div class="fc-field"><label for="o2-choice">O2 · retroceso CL→O1</label><select id="o2-choice"><option value="0.382">O2C1 · Fib 38.2%</option><option value="0.5">O2C2 · Fib 50%</option><option value="0.618" selected>O2C3 · Fib 61.8%</option><option value="0.786">O2C4 · Fib 78.6%</option></select></div>
-<div class="fc-field"><label for="o3-choice">O3 · extensión desde O2</label><select id="o3-choice"><option value="0.382">Fib 38.2%</option><option value="0.5">Fib 50%</option><option value="0.618">Fib 61.8%</option><option value="0.786">Fib 78.6%</option><option value="1">Fib 100%</option><option value="1.272">Fib 127.2%</option><option value="1.618" selected>Fib 161.8%</option><option value="2.618">Fib 261.8%</option><option value="3.618">Fib 361.8%</option></select></div>
+{{ extension_select('o3-choice', 'O3 · extensión desde O2', '1.618') }}
 <div class="fc-field"><label for="o4-choice">O4 · retroceso O2→O3</label><select id="o4-choice"><option value="0.382">O4C1 · Fib 38.2%</option><option value="0.5" selected>O4C2 · Fib 50%</option><option value="0.618">O4C3 · Fib 61.8%</option><option value="0.786">O4C4 · Fib 78.6%</option></select></div>
-<div class="fc-field"><label for="o5-choice">O5 · extensión desde O4</label><select id="o5-choice"><option value="0.382">Fib 38.2%</option><option value="0.5">Fib 50%</option><option value="0.618">Fib 61.8%</option><option value="0.786">Fib 78.6%</option><option value="1">Fib 100%</option><option value="1.272">Fib 127.2%</option><option value="1.618" selected>Fib 161.8%</option><option value="2.618">Fib 261.8%</option><option value="3.618">Fib 361.8%</option></select></div>
-</div><svg id="waves-chart" class="fc-chart" viewBox="0 0 740 490" role="img" aria-label="Precios hipotéticos por onda"></svg><p class="fc-legend" id="chart-info">Selecciona un token con referencias disponibles.</p></section>
+{{ extension_select('o5-choice', 'O5 · extensión desde O4', '1.618') }}
+</div><p id="o1-status" class="fc-legend" aria-live="polite"></p><svg id="waves-chart" class="fc-chart" viewBox="0 0 740 490" role="img" aria-label="Precios hipotéticos por onda"></svg><p class="fc-legend" id="chart-info">Selecciona un token con referencias disponibles.</p></section>
 
 <section class="panel span-12">
-<h2>Simulación - Ondas Elliott</h2><p class="sub">Escenario por token. Cycle Low/O1 proceden de estructura semanal UTC (confirmada o candidata), nunca se infieren de Fibonacci; O2–O5 son niveles hipotéticos según las extensiones y retrocesos elegidos.</p>
+<h2>Simulación - Ondas Elliott</h2><p class="sub">Escenario por token. El rango entre el Cycle Low y la referencia semanal de O1 sirve para proyectar O1 desde el Cycle Low. Las ondas propuestas se recalculan con los múltiplos elegidos.</p>
 
 <div id="elliott-note" class="fc-warning"></div>
 <div class="fc-tables"><table><thead><tr><th>Token / Métrica</th><th>Cycle Low (S0)</th><th>O1 (SH1)</th><th>O2 (SL1)</th><th>O3 (SH2)</th><th>O4 (SL2)</th><th>O5 (SH3)</th></tr></thead><tbody id="waves-body"></tbody></table></div>
@@ -60,13 +72,14 @@
 <script src="{{ url_for('static',filename='pivot_timeline.js') }}?v={{ master }}"></script>
 <script src="{{ url_for('static', filename='forecast_balance.js') }}"></script>
 <script src="{{ url_for('static',filename='forecast_cycle.js') }}?v={{ master }}"></script>
-<script src="{{ url_for('static', filename='forecast_fibo_plan.js', v='3.0.35') }}"></script>
+<script src="{{ url_for('static', filename='forecast_fibo_plan.js', v=master) }}"></script>
 
 <script>
 const fc={{ payload|tojson }};
 const Fibo=window.KairosForecastFibo;
 const weights=fc.forecast_fibo_allocations;
-const o1ByToken=new Map();
+const o1ReferenceByToken=new Map();
+const o1RatioByToken=new Map();
 const saleLevels={o3:[.382,.5,.618,.786],o5:[.382,.5,.618,.786]};
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
@@ -75,38 +88,46 @@ function logo(t){return `<span class="coin-tag"><span class="coin-icon"><img loa
 function price(n){if(!Number.isFinite(n)||n<=0)return 'N/D';if(n<.00001)return '$<0.00001';return '$'+new Intl.NumberFormat('en-US',{maximumFractionDigits:5}).format(n)}
 const btcShareO3=Number(fc.official_o3_split),btcShareO5=Number(fc.official_o5_split);
 function stageWeights(stage){return Fibo.shares(weights[stage]);}
+function forecastReference(row){
+ const index=o1ReferenceByToken.get(row.token);
+ const options=row.o1_options||[];
+ const override=index===undefined?options.find(o=>o.price===row.o1&&o.date===row.o1_date):
+  index===''?null:options[Number(index)];
+ if(!override)return row;
+ return {...row,o1:override.price,o1_date:override.date,
+  waves:{...row.waves,o1:{price:override.price,date:override.date,status:'PROPUESTO'}}};
+}
+
 function renderO1Selector(){
- const row=fc.pivot_rows.find(p=>p.token===$('chart-token').value), field=$('o1-choice');
+ const row=fc.pivot_rows.find(p=>p.token===$('chart-token').value);
+ const field=$('o1-reference'),ratio=$('o1-choice'),status=$('o1-status');
  field.replaceChildren();
  field.disabled=true;
- if(!row){field.add(new Option('N/D',''));return;}
- const published=row.waves?.o1;
+ ratio.disabled=true;
+ ratio.value=o1RatioByToken.get(row?.token)||'1';
+ const published=row?.waves?.o1;
  if(['VALIDADO','CONFIRMADO'].includes(published?.status)){
   field.add(new Option(`${price(published.price)} · ${published.date||'N/D'} · ${published.status}`,''));
+  status.textContent='O1 fijo según el MASTER.';
   return;
  }
- const options=row.o1_options||[];
+ const options=row?.o1_options||[];
  const defaultIndex=options.findIndex(o=>o.price===row.o1&&o.date===row.o1_date);
  if(defaultIndex<0){
-  field.add(new Option(row.o1?`Referencia · ${price(row.o1)} · ${row.o1_date||'N/D'}`:'N/D · sin O1 de referencia',''));
+  field.add(new Option(row?.o1?`Referencia · ${price(row.o1)} · ${row.o1_date||'N/D'}`:'N/D · sin referencia semanal',''));
  }
  options.forEach((o,i)=>field.add(new Option(`${price(o.price)} · ${o.date} UTC · propuesto`,String(i))));
- const selected=o1ByToken.get(row.token)??(defaultIndex<0?'':String(defaultIndex));
- field.value=selected;
+ field.value=o1ReferenceByToken.get(row?.token)??(defaultIndex<0?'':String(defaultIndex));
  field.disabled=field.options.length<2;
+ const reference=row&&forecastReference(row);
+ ratio.disabled=!(reference?.cycle_low>0&&reference.o1>reference.cycle_low);
+ status.textContent=ratio.disabled?'O1 N/D · se requiere un Cycle Low y una referencia semanal compatible.':
+  'Fib 100% conserva la referencia semanal. El múltiplo se aplica al tramo CL → O1 de referencia.';
 }
 function calcWaves(){
  const selectors={o2:Number($('o2-choice').value),o3:Number($('o3-choice').value),
    o4:Number($('o4-choice').value),o5:Number($('o5-choice').value)};
- return fc.pivot_rows.map(p=>{
-  const index=o1ByToken.get(p.token);
-  const options=p.o1_options||[];
-  const override=index===undefined?options.find(o=>o.price===p.o1&&o.date===p.o1_date):
-   index===''?null:options[Number(index)];
-  if(!override)return Fibo.wavePath(p,selectors);
-  return Fibo.wavePath({...p,o1:override.price,o1_date:override.date,
-   waves:{...p.waves,o1:{price:override.price,date:override.date,status:'PROPUESTO'}}},selectors);
- });
+ return fc.pivot_rows.map(p=>Fibo.wavePath(forecastReference(p),{...selectors,o1:Number(o1RatioByToken.get(p.token)||1)}));
 }
 
 function renderWaves(){
@@ -251,8 +272,13 @@ function renderAll(){
 
 ['o2-choice','o3-choice','o4-choice','o5-choice'].forEach(id=>$(id).addEventListener('change',renderAll));
 $('chart-token').addEventListener('change',()=>{renderO1Selector();drawCurve(calcWaves());});
+$('o1-reference').addEventListener('change',()=>{
+ o1ReferenceByToken.set($('chart-token').value,$('o1-reference').value);
+ renderO1Selector();
+ renderAll();
+});
 $('o1-choice').addEventListener('change',()=>{
- o1ByToken.set($('chart-token').value,$('o1-choice').value);
+ o1RatioByToken.set($('chart-token').value,$('o1-choice').value);
  renderAll();
 });
 renderO1Selector();renderAll();
