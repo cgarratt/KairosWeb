@@ -1,0 +1,13 @@
+{
+  "status": "PASS_LOCAL",
+  "health_http": 200,
+  "checks": [
+    "web_and_pwa_balancer_both_http_200",
+    "post_sale_buys_with_zero_actual_funding",
+    "eligible_deficit_and_gross_budget_ceiling",
+    "empty_sales",
+    "qf_and_btc_protected",
+    "archive_integrity"
+  ],
+  "deployed": false
+}

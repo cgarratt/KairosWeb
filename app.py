@@ -39,7 +39,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.13'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.14'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1598,7 +1598,9 @@ def balancer_report(d, observed):
     sale_total=sum(x['value'] for x in sale_preview)
     current_cash_capacity=reserve
     # Conditional scenario: sale proceeds are hypothetical until fill is verified.
-    projected_cash_capacity = (0. if read_only else budgets_from_master(
+    # A read-only what-if uses gross simulated proceeds solely as an illustrative
+    # ceiling; no proceeds are credited or reserved for Balancer.
+    projected_cash_capacity = (sale_total if read_only else budgets_from_master(
         parameters, cash, trading, p, buy_commitments=commitments,
         conditional_sell_proceeds=sale_total)['balancer_with_sales_conditional'])
     buy_preview=allocate_infra_buys(rows,current_cash_capacity,band)
@@ -1622,6 +1624,12 @@ def balancer_report(d, observed):
     buy_with_sales=[{'token':r['token'],'value':conditional_by_token.get(r['token'],0.)}
                     for r in buy_preview]
     buy_total_after_sales=sum(x['value'] for x in conditional_buys)
+    post_sale_weights = {r['token']: r['weight'] for r in conditional_rows}
+    post_sale_purchases = [
+        {'token': r['token'], 'value': r['value'],
+         'post_sale_weight': post_sale_weights[r['token']], 'target': r['target']}
+        for r in conditional_buys if r['value'] > 0
+    ]
     # Independent outcomes: BUY-only and SELL-only, never count proceeds as real.
     after_buy_crypto=crypto+buy_total
     after_sell_crypto=max(0,crypto-sale_total)
@@ -1641,10 +1649,11 @@ def balancer_report(d, observed):
       'custody_comparison':custody_comparison,
       'buys':buy_preview,'sells':sale_preview,'buy_total':buy_total,'sell_total':sale_total,
       'buy_with_sales':buy_with_sales, 'buy_total_after_sales':buy_total_after_sales,
+      'post_sale_purchases':post_sale_purchases,
       'buy_chart':[{'token':r['token'],'actual':r['weight']*100,'post':buy_weights[r['token']]*100,'target':r['target']*100} for r in buy_candidates],
       'sell_chart':[{'token':r['token'],'actual':r['weight']*100,'post':sell_weights[r['token']]*100,'target':r['target']*100} for r in sell_candidates],
       'buy_cash_after':cash-buy_total,'sell_cash_after':cash+sale_total,
-      'limitations':('Balancer en modo consulta. Las ventas son simuladas y su eventual ingreso neto conciliado pertenece a la caja común.' if read_only else 'La reserva Balancer no asignada en el MASTER tiene capacidad BUY 0 hasta que sea publicada. Compras O2/O4 puede usar todo USDT libre fuera de QF. 05_ORDENES no contiene órdenes activas según MASTER; el libro privado de Exchange no está verificado. Se respetan topes acumulados por Tier y BTC NEVER SELL. Escenarios independientes: ni ventas ni compras son fills.')}
+      'limitations':('Balancer en modo consulta. El eventual ingreso neto conciliado va a caja común. Usarlo en Balancer requiere autorización.' if read_only else 'La reserva Balancer no asignada en el MASTER tiene capacidad BUY 0 hasta que sea publicada. Compras O2/O4 puede usar todo USDT libre fuera de QF. 05_ORDENES no contiene órdenes activas según MASTER; el libro privado de Exchange no está verificado. Se respetan topes acumulados por Tier y BTC NEVER SELL. Escenarios independientes: ni ventas ni compras son fills.')}
 
 @app.context_processor
 def common_nav():

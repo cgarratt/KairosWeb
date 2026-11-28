@@ -99,6 +99,7 @@
 <p>La política publicada mantiene la reserva automática desactivada. Presupuesto de compra Balancer: 0 USDT.</p>
 <p>Las ventas se muestran como simulación. Su eventual ingreso neto conciliado va a la caja común.</p>
 </section>
+{% include "_balancer_post_sales.html" %}
 {% else %}
 <section class="panel span-12"><h2>2. USDT disponible para candidatos de compra</h2><p class="sub">Dos escenarios: reserva asignada efectiva y ventas propias hipotéticas, no acreditadas.</p><div class="liq-flow"><div class="liq-step"><small>Reserva Balancer asignada · disponible</small><strong>{{ '${:,.0f}'.format(payload.current.current_cash_capacity) }}</strong><small>Sin asignación publicada, USDT 0 · no usar caja semanal</small></div><div class="liq-step"><small>Ventas sugeridas · bruto</small><strong>{{ '${:,.0f}'.format(payload.sell_total) }}</strong><small>Exchange libre declarado + tope Tier · sin libro privado verificado</small></div><div class="liq-step green"><small>Reserva + ventas simuladas (condicional)</small><strong>{{ '${:,.0f}'.format(payload.current.projected_cash_capacity) }}</strong><small>Escenario condicional tras ventas confirmadas</small></div><div class="liq-step"><small>Meta USDT referencial</small><strong>{{ '${:,.0f}'.format(payload.current.floor) }}</strong><small>No constituye caja libre certificada</small></div></div></section>
 <section class="panel span-12" data-balancer-reconciliation="conditional"><h2>Conciliación del escenario con ventas</h2>

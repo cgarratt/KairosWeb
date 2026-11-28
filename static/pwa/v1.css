@@ -14,3 +14,8 @@ body.kairos-pwa { font-size: calc(0.875rem + calc(1pt * var(--kairos-text-scale,
   .kairos-pwa .navigation-row .global-nav .global-nav-link { font-size: calc(0.75rem + calc(1pt * var(--kairos-text-scale, 1))); }
   .kairos-pwa .right-tools .btn,.kairos-pwa .spot-observed { font-size: calc(0.75rem + calc(1pt * var(--kairos-text-scale, 1))); }
 }
+
+.pwa-fibo-percent { width: 5rem; padding: 4px; color: var(--text); background: var(--panel); }
+.pwa-fibo-controls:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pwa-fibo-controls button:disabled { opacity: .55; }
+[data-status][data-invalid="true"] { color: var(--amber); }
