@@ -1,3 +1,22 @@
+{% macro balancer_post_sales(payload) -%}
+<section class="panel span-12" data-balancer-post-sales>
+<h3>Compras sugeridas tras ventas · Simulación</h3>
+<p>Escenario con reinversión hipotética. El ingreso bruto de las ventas simuladas es el techo del escenario, antes de comisiones. El ingreso neto conciliado iría a caja común y su uso en Balancer requeriría autorización.</p>
+<div class="pwa-scroll" style="overflow-x:auto">
+<table><thead><tr><th>Token INFRA</th><th>Peso tras venta</th><th>Meta</th><th>Compra hipotética (USDT)</th></tr></thead>
+<tbody>
+{% for row in payload.post_sale_purchases %}
+<tr><th scope="row">{{ row.token }}</th><td>{{ '%.2f'|format(row.post_sale_weight * 100) }}%</td><td>{{ '%.2f'|format(row.target * 100) }}%</td><td data-private="money">{{ '{:,.2f}'.format(row.value) }}</td></tr>
+{% else %}
+<tr><td colspan="4">{{ 'Sin déficit elegible para comprar después de las ventas simuladas.' if payload.sell_total > 0 else 'Sin ventas simuladas que financien este escenario.' }}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot><tr><th scope="row" colspan="3">Total compra hipotética</th><td data-private="money">{{ '{:,.2f}'.format(payload.buy_total_after_sales) }}</td></tr></tfoot>
+</table>
+</div>
+<p>Techo bruto <strong data-private="money">{{ '{:,.2f}'.format(payload.sell_total) }}</strong> USDT · Remanente simulado <strong data-private="money">{{ '{:,.2f}'.format([0, payload.sell_total - payload.buy_total_after_sales]|max) }}</strong> USDT.</p>
+</section>
+{%- endmacro %}
 <!doctype html>
 <html lang="es">
 <head>

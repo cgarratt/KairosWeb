@@ -13,11 +13,15 @@
 
   {% if error %}
   <section data-report-notice class="panel span-12">
-    <div class="callout danger"><strong>No se pudo generar el reporte</strong>{{ error }}. Consulta el código de diagnóstico para distinguir errores de plantilla y mercado.</div>
+    {% set render_error = diagnostic and diagnostic.code == 'MODE_RENDER' %}
+    <div class="callout danger"><strong>No se pudo generar el reporte</strong>{{ error }}</div>
     {% if diagnostic %}<p class="sub"><strong>Código: {{ diagnostic.code }} · ID: {{ diagnostic.error_id }}</strong></p>{% endif %}
-    <p><button class="btn primary" type="button" onclick="location.reload()">↻ Reintentar carga</button> <a class="btn" href="/settings?tab=mcp">Diagnóstico MCP</a></p>
-    <p class="sub">La vista de este modo permanece disponible; no se calcularán cifras sin datos confirmados.</p>
-    <p class="footer-note">La página preliminar del modo existe, pero no puede renderizar métricas en ausencia de cotizaciones verificadas. Revisa <a href="/settings?tab=mcp" target="_blank">el diagnóstico detallado de Binance y Hyperliquid</a>.</p>
+    <p><button class="btn primary" type="button" onclick="location.reload()">↻ Reintentar carga</button>{% if not render_error %} <a class="btn" href="/settings?tab=mcp">Diagnóstico MCP</a>{% endif %}</p>
+    {% if render_error %}
+    <p class="sub">Si el error persiste, busca el ID del incidente en los logs de Render.</p>
+    {% else %}
+    <p class="sub">El reporte requiere cotizaciones verificadas. Consulta el diagnóstico MCP para revisar la fuente de precios.</p>
+    {% endif %}
   </section>
   {% else %}
 

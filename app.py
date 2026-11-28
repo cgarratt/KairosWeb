@@ -39,7 +39,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.14'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.15'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -2696,6 +2696,9 @@ def _deployed_asset_status():
         'sales_optimizer_engine': ('static/sales_optimizer.js', ('function calculate(items,physicalCash,targetPct,bandPp,qf=0,relativeBandPct=null)', 'const stage1=', 'const stage2Amount=', 'TARGET_REACHED', 'CAPACITY_LIMITED')),
         'sales_optimizer_ui': ('templates/trade_sim.html', ('KairosSalesOptimizer.calculate(', 'sell-plan-status', 'sim-body', 'requested_percent')),
         'balancer_custody_engine': ('custody_balancer.py', ('def compare_custody(', "'ideal_nominal'", "'ideal_feasible'", "'transfer_count'")),
+        'balancer_post_sales_component': ('templates/base.html', ('macro balancer_post_sales(payload)', 'data-balancer-post-sales')),
+        'balancer_post_sales_web': ('templates/balancer.html', ('balancer_post_sales(payload)',)),
+        'balancer_post_sales_pwa': ('templates/pwa/balancer.html', ('balancer_post_sales(payload)',)),
         'balancer_custody_ui': ('templates/balancer.html', ('id="custody-balancer"', 'Movimientos y distribución posterior', 'r.feasible_pct.hodl', 'payload.custody_comparison')), 
         'buy_custom_fibo_ui': ('templates/trade_sim.html', ('id="fibo-split-reset"', 'id="fibo-split-apply"', 'refreshFiboDraft', 'showFiboControls();paint();')),
         'forecast_elliott_table': ('templates/forecast.html', ('Simulación - Ondas Elliott', '<th>O5 (SH3)</th>')),

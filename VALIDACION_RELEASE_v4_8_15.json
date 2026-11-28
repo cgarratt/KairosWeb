@@ -1,0 +1,13 @@
+{
+  "status": "PASS_LOCAL",
+  "base": "4.8.14",
+  "checks": [
+    "missing_partial_reproduces_mode_render_on_base_version",
+    "web_and_pwa_http_200_with_published_master_and_test_prices",
+    "conditional_buys_and_zero_actual_budget",
+    "internal_error_has_render_log_id_without_mcp_link",
+    "health_verifies_balancer_template_markers"
+  ],
+  "production_incident_cause_verified": false,
+  "deployed": false
+}

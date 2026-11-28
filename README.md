@@ -1,4 +1,4 @@
-# KairosWeb 4.8.14 · PWA v1
+# KairosWeb 4.8.15 · PWA v1
 
 El icono del iPhone abre el Portafolio en `/pwa/`. La PWA incluye Portafolio, Balancer y Órdenes. Forecast se consulta desde la versión web.
 
@@ -17,4 +17,4 @@ En Seguimiento del portafolio, Precio Spot aparece justo después de Token.
 
 1. Copia el contenido del ZIP a la raíz del repositorio conectado a KairosWeb.
 2. Publica la versión. Render instala las dependencias desde `requirements.txt`.
-3. Comprueba que `/health` muestra 4.8.14 y que puedes iniciar sesión en `/pwa/`.
+3. Comprueba que `/health` muestra 4.8.15 y que puedes iniciar sesión en `/pwa/`.
