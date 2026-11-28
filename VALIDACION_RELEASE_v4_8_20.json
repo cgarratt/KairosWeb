@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "btc_default_web_and_token_autosubmit",
+    "pwa_unchanged",
+    "web_without_tracking_table",
+    "chart_pivots_spot_and_matching_fibonacci_price_levels",
+    "invalid_targets_omitted_from_chart",
+    "shared_percentage_validation_across_both_tables",
+    "chromium_1280_960_390",
+    "health_release_assets"
+  ],
+  "data": "published Master and captured spot with simulated pivot and ledger inputs",
+  "deployed": false
+}

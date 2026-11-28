@@ -37,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.19'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.20'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1870,6 +1870,37 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
             'total_value': sum(row['value'] or 0. for row in rows) if weights is not None and base is not None else None}
 
 
+def _orders_price_chart(leg, spot):
+    """Map the prices already shown in the order tables to one linear scale."""
+    pivots = [leg['start'], leg['end']] if leg.get('breakout') else leg.get('pivots', [])
+    levels = [
+        {**row, 'kind': kind}
+        for kind, key in (('retroceso', 'levels'), ('extension', 'extensions'))
+        for row in leg.get(key, []) if row.get('price') is not None
+    ]
+    prices = [pivot['price'] for pivot in pivots] + [row['price'] for row in levels]
+    if spot is not None:
+        prices.append(spot)
+    if len(prices) < 2:
+        return None
+
+    low, high = min(prices), max(prices)
+
+    def y(price):
+        return 91 - 82 * (price - low) / (high - low) if high > low else 50
+
+    # Reserve room for every label, even when several lines are close together.
+    levels.sort(key=lambda row: row['price'], reverse=True)
+    previous = 0
+    for index, row in enumerate(levels):
+        row['y'] = y(row['price'])
+        last_slot = 95 - 8 * (len(levels) - index - 1)
+        row['label_y'] = min(last_slot, max(row['y'], previous + 8))
+        previous = row['label_y']
+    return {'pivots': [y(pivot['price']) for pivot in pivots],
+            'spot': y(spot) if spot is not None else None, 'levels': levels}
+
+
 @app.get('/mode/compras')
 @app.get('/mode/ventas')
 def legacy_trade_page():
@@ -1887,6 +1918,8 @@ def orders_inbox_page():
     balance proposals. All outputs remain phase-1, non-executable.
     """
     requested_token = request.args.get('token', 'BTC').upper()
+    mobile = request.path.startswith('/pwa/')
+    template = 'pwa/orders.html' if mobile else 'orders_web.html'
     from orders_workflow import registered_orders
     stage='Registro de órdenes'
     try:
@@ -1934,13 +1967,17 @@ def orders_inbox_page():
         from orders_inbox import classify_purchase_views
         classify_purchase_views(buy,inbox['candidates'],managed_orders.get('records',[]))
         stage = 'Simulación semanal'
-        selected = requested_token if requested_token in active_tokens else ''
+        selected = requested_token if requested_token in active_tokens else ('' if mobile else 'BTC')
         selected_row = next((r for r in d['rows'] if r['token'] == selected), None)
         leg = (_pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None)
         cancelled = [r for r in managed_orders.get('canonical_rows', [])[1:]
                      if len(r) > 11 and str(r[11]).upper() in ('CANCELLED', 'CANCELED')]
-        return render_template('pwa/orders.html', master=APP_VERSION, tokens=sorted(active_tokens),
-                               selected=selected, selected_row=selected_row, leg=leg,
+        chart = None
+        if not mobile and leg:
+            spot = leg.get('spot') if selected == 'HYPE' else selected_row['price']
+            chart = _orders_price_chart(leg, spot)
+        return render_template(template, master=APP_VERSION, tokens=sorted(active_tokens),
+                               selected=selected, selected_row=selected_row, leg=leg, chart=chart,
                                plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, buy, inbox['candidates']),
                                candidates=inbox['candidates'], records=managed_orders.get('records', []),
                                cancelled=cancelled, issue=managed_orders.get('error') or structural_note)
@@ -1948,7 +1985,7 @@ def orders_inbox_page():
         incident = uuid.uuid4().hex[:10]
         app.logger.exception('Orders inbox DATA_ERROR id=%s stage=%s', incident, stage)
         tokens = sorted(g.kairos_state['wave_pivots'])
-        selected = requested_token if requested_token in tokens else ''
+        selected = requested_token if requested_token in tokens else ('' if mobile else 'BTC')
         leg = plan = None
         if selected:
             try:
@@ -1956,10 +1993,11 @@ def orders_inbox_page():
                 plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state)
             except Exception:
                 app.logger.exception('Orders weekly reference unavailable id=%s', incident)
-        return render_template('pwa/orders.html', master=APP_VERSION, tokens=tokens,
-                               selected=selected, leg=leg, plan=plan, candidates=[], cancelled=[],
+        chart = _orders_price_chart(leg, leg.get('spot') if selected == 'HYPE' else None) if leg and not mobile else None
+        return render_template(template, master=APP_VERSION, tokens=tokens,
+                               selected=selected, leg=leg, plan=plan, chart=chart, candidates=[], cancelled=[],
                                records=managed_orders.get('records', []), error_id=incident,
-                               issue='No se pudo actualizar ' + stage + '. El seguimiento muestra los registros disponibles.'), 503
+                               issue='No se pudo actualizar ' + stage + '.' + (' El seguimiento muestra los registros disponibles.' if mobile else '')), 503
 
 
 @app.route('/api/orders/extract-image', methods=['POST'])
@@ -2591,6 +2629,8 @@ def _deployed_asset_status():
         'buy_weekly_ui': ('templates/trade_sim.html', ('buy_eligibility', 'requireEligibility')),
         'buy_p1p2_anchors': ('templates/trade_sim.html', ('Maestro de Precios - Retrocesos Fibo', '<th>P1</th><th>P2</th>', 'pivot-anchor-dot')),
         'buy_p1p2_policy': ('buy_weekly_policy.py', ('def select_p1_p2_buy_impulse(', 'P1_ADMITIDO_P2_MAXIMO_SEMANAL_POSTERIOR')),
+        'orders_web': ('templates/orders_web.html', ('data-pivot-chart', 'data-editor', 'data-total-value', 'onchange=')),
+        'orders_web_style': ('static/orders_web.css', ('.orders-web', '.orders-fibo-grid')),
         'orders_page': ('templates/pwa/orders.html', ('id="ord-token"', 'Niveles y asignación Fibonacci', 'data-pct', 'Seguimiento')),
         'orders_partial_structural_fallback': ('app.py', ('def orders_inbox_page(', 'Estructura semanal MCP', 'build_order_inbox(d,buy,bal')),
         'orders_engine': ('orders_inbox.py', ('def build_order_inbox(', 'def structural_sell_candidates(', 'def portfolio_candidates(', "'buy_usdt':", "'sell_units':")),
