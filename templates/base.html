@@ -1,51 +1,73 @@
 {% macro balancer_scenario(payload) -%}
-<section class="panel" aria-labelledby="balancer-title">
-  <h2 id="balancer-title">2. Balancer</h2>
-  <p class="sub">Simulación al precio spot. Las compras usan la reserva libre y el ingreso bruto de las ventas simuladas. El ingreso real se incorpora a caja tras conciliar las ventas.</p>
-  <div class="pwa-scroll" style="overflow-x:auto">
+<section class="balancer-view" aria-labelledby="balancer-title">
+  <header class="balancer-header">
+    <h2 id="balancer-title">2. Balancer</h2>
+    <span class="balancer-status">Simulación al spot</span>
+    <p>Las compras se simulan con el ingreso bruto de las ventas y la reserva Balancer libre, si existe.</p>
+  </header>
+
+  <div class="balancer-card">
     <table data-balancer-movements data-sort-disabled="true" aria-label="Ventas y compras simuladas">
       <thead>
-        <tr><th scope="col">Token</th><th scope="col">Unidades</th><th scope="col">Importe (USDT)</th></tr>
+        <tr><th scope="col">Token</th><th scope="col" class="balancer-num">Unidades</th><th scope="col" class="balancer-num">Importe (USDT)</th></tr>
       </thead>
       <tbody>
-        <tr><th scope="rowgroup" colspan="3">Ventas · SOBRE</th></tr>
+        <tr class="balancer-group balancer-sell"><th scope="rowgroup" colspan="3"><span>Ventas</span><small>SOBRE</small></th></tr>
         {% for row in payload.sells %}
-        <tr><th scope="row">{{ row.token }}</th><td data-private="units">{{ ('{:,.8f}'.format(row.units)).rstrip('0').rstrip('.') }}</td><td data-private="money">{{ '{:,.2f}'.format(row.value) }}</td></tr>
+        <tr class="balancer-token"><th scope="row">{{ row.token }}</th><td class="balancer-num" data-private="units">{{ ('{:,.8f}'.format(row.units)).rstrip('0').rstrip('.') }}</td><td class="balancer-num balancer-amount" data-private="money">{{ '{:,.2f}'.format(row.value) }}</td></tr>
         {% else %}
         <tr><td colspan="3">Sin ventas sugeridas.</td></tr>
         {% endfor %}
-        <tr><th scope="row" colspan="2">Total ventas</th><td data-private="money">{{ '{:,.2f}'.format(payload.sale_total) }}</td></tr>
+        <tr class="balancer-subtotal"><th scope="row" colspan="2">Total ventas</th><td class="balancer-num" data-private="money">{{ '{:,.2f}'.format(payload.sale_total) }}</td></tr>
         {% if payload.reserve > 0 %}
-        <tr><th scope="row" colspan="2">Reserva Balancer libre</th><td data-private="money">{{ '{:,.2f}'.format(payload.reserve) }}</td></tr>
+        <tr class="balancer-subtotal"><th scope="row" colspan="2">Reserva Balancer libre</th><td class="balancer-num" data-private="money">{{ '{:,.2f}'.format(payload.reserve) }}</td></tr>
         {% endif %}
-        <tr><th scope="row" colspan="2">Presupuesto simulado de compra</th><td data-private="money">{{ '{:,.2f}'.format(payload.budget) }}</td></tr>
+        <tr class="balancer-budget"><th scope="row" colspan="2">Presupuesto simulado de compra</th><td class="balancer-num" data-private="money">{{ '{:,.2f}'.format(payload.budget) }}</td></tr>
       </tbody>
       <tbody>
-        <tr><th scope="rowgroup" colspan="3">Compras · INFRA</th></tr>
+        <tr class="balancer-group balancer-buy"><th scope="rowgroup" colspan="3"><span>Compras</span><small>INFRA</small></th></tr>
         {% for row in payload.conditional_buys %}
-        <tr><th scope="row">{{ row.token }}</th><td data-private="units">{{ ('{:,.8f}'.format(row.units)).rstrip('0').rstrip('.') }}</td><td data-private="money">{{ '{:,.2f}'.format(row.value) }}</td></tr>
+        <tr class="balancer-token"><th scope="row">{{ row.token }}</th><td class="balancer-num" data-private="units">{{ ('{:,.8f}'.format(row.units)).rstrip('0').rstrip('.') }}</td><td class="balancer-num balancer-amount" data-private="money">{{ '{:,.2f}'.format(row.value) }}</td></tr>
         {% else %}
         <tr><td colspan="3">{{ 'Sin compras elegibles.' if payload.budget > 0 else 'Sin presupuesto para compras.' }}</td></tr>
         {% endfor %}
       </tbody>
       <tfoot>
-        <tr><th scope="row" colspan="2">Total compras</th><td data-private="money">{{ '{:,.2f}'.format(payload.buy_total) }}</td></tr>
-        <tr><th scope="row" colspan="2">Remanente simulado</th><td data-private="money">{{ '{:,.2f}'.format(payload.remaining_budget) }}</td></tr>
+        <tr class="balancer-subtotal"><th scope="row" colspan="2">Total compras</th><td class="balancer-num" data-private="money">{{ '{:,.2f}'.format(payload.buy_total) }}</td></tr>
+        <tr class="balancer-remaining"><th scope="row" colspan="2">Remanente simulado</th><td class="balancer-num" data-private="money">{{ '{:,.2f}'.format(payload.remaining_budget) }}</td></tr>
       </tfoot>
     </table>
   </div>
-  <h3>Distribución después del Balancer</h3>
-  <div class="pwa-scroll" style="overflow-x:auto">
-    <table data-balancer-weights aria-label="Pesos antes y después de ventas y compras">
-      <thead><tr><th scope="col">Token</th><th scope="col">Actual</th><th scope="col">Meta</th><th scope="col">Posterior</th></tr></thead>
-      <tbody>
-        {% for row in payload.final_weights %}
-        <tr><th scope="row">{{ row.token }}</th><td>{{ '%.2f'|format(row.current * 100) }}%</td><td>{{ '%.2f'|format(row.target * 100) }}%</td><td>{{ ('%.2f'|format(row.post * 100)) ~ '%' if row.post is not none else 'N/D' }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+
+  <div class="balancer-distribution">
+    <h3>Distribución después del Balancer</h3>
+    <p>Pesos sobre el valor de los tokens, tras simular las ventas y las compras.</p>
+    {% set posts = payload.final_weights | map(attribute='post') | reject('none') | list %}
+    {% set chart_max = ([0.01] + posts + (payload.final_weights | map(attribute='target') | list)) | max %}
+    <div class="balancer-card">
+      <table data-balancer-weights aria-label="Pesos antes y después de ventas y compras">
+        <thead><tr><th scope="col">Token</th><th scope="col" class="balancer-num">Actual</th><th scope="col" class="balancer-num">Meta</th><th scope="col" class="balancer-num">Posterior</th></tr></thead>
+        <tbody>
+          {% for row in payload.final_weights %}
+          <tr class="balancer-token">
+            <th scope="row">{{ row.token }}</th>
+            <td class="balancer-num">{{ '%.2f'|format(row.current * 100) }}%</td>
+            <td class="balancer-num">{{ '%.2f'|format(row.target * 100) }}%</td>
+            <td class="balancer-num balancer-post" data-sort-value="{{ row.post if row.post is not none else '' }}">
+              {% if row.post is not none %}
+              <div class="balancer-post-value"><strong>{{ '%.2f'|format(row.post * 100) }}%</strong>
+                <span class="balancer-track" aria-hidden="true"><span class="balancer-fill" style="width:{{ row.post / chart_max * 100 }}%"></span><span class="balancer-target" style="left:{{ row.target / chart_max * 100 }}%"></span></span>
+              </div>
+              {% else %}N/D{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="balancer-legend">Barra azul: peso posterior. Marca vertical: meta.</p>
   </div>
-  <p class="sub">Pesos sobre el valor de los tokens. {{ payload.snapshot_note }}</p>
+  <footer class="balancer-note">El ingreso real se incorpora a caja tras conciliar las ventas. {{ payload.snapshot_note }}</footer>
 </section>
 {%- endmacro %}
 <!doctype html>

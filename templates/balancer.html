@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Kairos Web · Balancer{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='balancer.css', v=master) }}">{% endblock %}
 {% block content %}
 {{ balancer_scenario(payload) }}
 {% endblock %}

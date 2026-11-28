@@ -1,0 +1,12 @@
+{
+  "status": "PASS_LOCAL",
+  "checks": [
+    "browser_web_pwa_320_390_1080_1280",
+    "light_and_dark_theme_styles",
+    "no_horizontal_table_overflow_at_default_text_size",
+    "unified_scenario_regression",
+    "health_release_assets"
+  ],
+  "production_incident_cause_verified": false,
+  "deployed": false
+}

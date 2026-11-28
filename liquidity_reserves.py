@@ -176,6 +176,14 @@ def reserve_caps_from_master(parameters):
 
 def budgets_from_master(parameters, physical_usdt, qf_usdt, portfolio_total, **kwargs):
     """Single runtime entry point: live Spot P, immutable actual QF, capped targets."""
+    gate = parameters.get('BALANCER_AUTO_RESERVE_ENABLED')
+    if gate is not None:
+        if not isinstance(gate, dict) or gate.get('status') != 'APROBADO' or type(gate.get('value')) is not bool:
+            raise LiquidityPolicyError('BALANCER_AUTO_RESERVE_ENABLED requiere un booleano aprobado')
+        if not gate['value']:
+            result = calculate_budgets(physical_usdt, qf_usdt, balancer_allocated=0., **kwargs)
+            result['reserve_caps'] = None
+            return result
     caps=reserve_caps_from_master(parameters)
     allocation=allocation_from_master(parameters,physical_usdt,qf_usdt,
                                       portfolio_total=portfolio_total)

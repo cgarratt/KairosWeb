@@ -1,0 +1,112 @@
+.balancer-view {
+  --balancer-sell: #9e2949;
+  --balancer-buy: #056451;
+  --balancer-blue: #1960b6;
+  --balancer-divider: color-mix(in srgb, var(--muted) 22%, transparent);
+  max-width: 62rem;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+}
+:root:is([data-theme="dark"], [data-theme="black"]) .balancer-view {
+  --balancer-sell: #ff9db3;
+  --balancer-buy: #70ddbf;
+  --balancer-blue: #86bfff;
+}
+.balancer-header { margin-block: 0 1.25rem; }
+.balancer-header h2 { display: inline-block; margin: 0 .6rem .4rem 0; font-size: 1.8rem; line-height: 1.18; }
+.balancer-header p, .balancer-distribution > p, .balancer-note { color: var(--muted); margin: .45rem 0 0; line-height: 1.5; }
+.balancer-status {
+  display: inline-block;
+  vertical-align: .2em;
+  padding: .25em .65em;
+  border-radius: 999px;
+  color: var(--balancer-blue);
+  background: color-mix(in srgb, var(--balancer-blue) 12%, transparent);
+  font-size: .82rem;
+  font-weight: 700;
+}
+.balancer-card {
+  border: 1px solid var(--balancer-divider);
+  border-radius: 1rem;
+  background: var(--panel);
+  overflow-x: auto;
+}
+.balancer-view table { margin: 0; font-size: .96rem; }
+.balancer-view table :is(th, td) {
+  padding: .65rem 1.1rem;
+  border-bottom: 1px solid var(--balancer-divider);
+  vertical-align: middle;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.balancer-view table thead th { color: var(--muted); font-size: .85rem; background: var(--panel); }
+.balancer-view table .balancer-num { text-align: right; white-space: nowrap; }
+.balancer-view table tbody:last-child tr:last-child > *,
+.balancer-view table tfoot tr:last-child > * { border-bottom: 0; }
+.balancer-view table .balancer-token th { font-size: inherit; color: var(--text); font-weight: 750; }
+.balancer-view table .balancer-token:hover { background: color-mix(in srgb, var(--balancer-blue) 5%, var(--panel)); }
+.balancer-view table .balancer-amount { font-weight: 700; }
+.balancer-view table .balancer-group th {
+  padding-block: .65rem;
+  color: var(--group-color);
+  background: color-mix(in srgb, var(--group-color) 11%, var(--panel));
+  font-size: 1rem;
+  font-weight: 780;
+}
+.balancer-sell { --group-color: var(--balancer-sell); }
+.balancer-buy { --group-color: var(--balancer-buy); }
+.balancer-group small {
+  margin-inline-start: .65em;
+  padding: .18em .5em;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: .35em;
+  font-size: .72em;
+}
+.balancer-view table tfoot { background: var(--panel); }
+.balancer-view table tfoot :is(th, td) { background: transparent; color: inherit; }
+.balancer-view table :is(.balancer-subtotal, .balancer-budget, .balancer-remaining) th {
+  font-size: .9rem;
+  color: inherit;
+}
+.balancer-subtotal { color: var(--muted); }
+.balancer-budget, .balancer-remaining {
+  background: color-mix(in srgb, var(--balancer-blue) 11%, var(--panel));
+  color: var(--balancer-blue);
+  font-weight: 750;
+}
+.balancer-distribution { margin-top: 2rem; }
+.balancer-distribution h3 { margin: 0; font-size: 1.22rem; }
+.balancer-distribution .balancer-card { margin-top: .85rem; }
+.balancer-post { width: 37%; color: var(--balancer-blue); }
+.balancer-post-value { display: flex; align-items: center; gap: .8em; }
+.balancer-post-value strong { min-width: 4.5em; }
+.balancer-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: .38rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--balancer-blue) 15%, var(--panel));
+}
+.balancer-fill { display: block; height: 100%; border-radius: inherit; background: var(--balancer-blue); }
+.balancer-target { position: absolute; inset-block: -.14rem; width: 2px; background: var(--text); border-radius: 2px; }
+.balancer-distribution .balancer-legend, .balancer-note { font-size: .82rem; }
+.balancer-note { margin-top: 1.15rem; }
+@media (max-width: 600px) {
+  .balancer-header h2 { font-size: 1.55rem; }
+  .balancer-view table :is(th, td) { padding: .6rem .55rem; }
+  .balancer-view table thead th { font-size: .8rem; }
+  .balancer-view table .balancer-token td { white-space: nowrap; }
+  .balancer-post { width: 25%; }
+  .balancer-post-value { display: grid; gap: .38em; padding-block: .15em; }
+  .balancer-post-value strong { min-width: 0; }
+  .balancer-track { min-width: 2.5em; }
+}
+@media (max-width: 360px) {
+  .balancer-view table { table-layout: fixed; }
+  .balancer-view table :is(th, td) { padding-inline: .38rem; font-size: .81rem; }
+  .balancer-view table .balancer-token :is(th, td) { font-size: .81rem; }
+  .balancer-view table .balancer-num { white-space: normal; overflow-wrap: anywhere; }
+  .balancer-view [data-balancer-movements] thead th:nth-child(2) { width: 42%; }
+  .balancer-view [data-balancer-movements] thead th:nth-child(3) { width: 31%; }
+  .balancer-view .table-sort-button { gap: .1rem; white-space: normal; }
+}

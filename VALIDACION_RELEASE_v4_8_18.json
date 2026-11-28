@@ -1,0 +1,13 @@
+{
+  "status": "PASS_LOCAL",
+  "cumulative_patch_base": "4.8.16",
+  "checks": [
+    "reproduced_mode_render_with_published_master",
+    "compras_forecast_http_200_using_published_master_and_kucoin_spot_with_mocked_history_and_ledger",
+    "qf_and_buy_commitments_protected",
+    "invalid_active_policy_rejected",
+    "balancer_web_pwa_pass",
+    "includes_balancer_4_8_17_visual_update"
+  ],
+  "deployed": false
+}

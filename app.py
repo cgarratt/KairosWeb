@@ -29,7 +29,7 @@ from google_sheets_master import get_state, SheetDataError, public_failure_code,
 from hype_weekly import aggregate_weeks, HypeHistoryError
 from portfolio_unrealized import summarize_unrealized, portfolio_allocation, category_allocation, pri_valuation_history, btc_equivalent, current_capital_distribution
 from venue_allocation import cash_from_snapshot, TOKEN_VENUES
-from liquidity_reserves import calculate_budgets, budgets_from_master
+from liquidity_reserves import budgets_from_master
 from orders_inbox import drift_tone, tradingbot_tokens
 from kairos_sheets_features import (
     unread_alerts, mark_alert_read, mark_all_alerts_read, settings_data, prepare_changes,
@@ -37,7 +37,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.16'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.18'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1551,18 +1551,8 @@ def balancer_report(d, observed):
 
     rows = sorted(_active_rows(d['rows']), key=lambda row: row['value'], reverse=True)
     parameters = g.kairos_state['parameters']
-    gate = parameters.get('BALANCER_AUTO_RESERVE_ENABLED')
-    if gate is not None and (gate.get('status') != 'APROBADO' or type(gate.get('value')) is not bool):
-        raise ValueError('BALANCER_AUTO_RESERVE_ENABLED requiere un booleano aprobado')
-    cash = d['usdt_total']
-    trading = d['trading_reserve']
-    commitments = d.get('pending_buy_usdt', 0)
-    if gate is not None and not gate['value']:
-        budgets = calculate_budgets(cash, trading, balancer_allocated=0.,
-                                    buy_commitments=commitments)
-    else:
-        budgets = budgets_from_master(parameters, cash, trading, d['total_value'],
-                                      buy_commitments=commitments)
+    budgets = budgets_from_master(parameters, d['usdt_total'], d['trading_reserve'],
+                                  d['total_value'], buy_commitments=d.get('pending_buy_usdt', 0))
     reserve = budgets['balancer_max']
     band = relative_band(parameters)
 
@@ -2645,6 +2635,7 @@ def _deployed_asset_status():
         'sales_optimizer_engine': ('static/sales_optimizer.js', ('function calculate(items,physicalCash,targetPct,bandPp,qf=0,relativeBandPct=null)', 'const stage1=', 'const stage2Amount=', 'TARGET_REACHED', 'CAPACITY_LIMITED')),
         'sales_optimizer_ui': ('templates/trade_sim.html', ('KairosSalesOptimizer.calculate(', 'sell-plan-status', 'sim-body', 'requested_percent')),
         'balancer_scenario': ('templates/base.html', ('data-balancer-movements', 'data-balancer-weights', 'payload.conditional_buys', 'data-private="units"')),
+        'balancer_scenario_styles': ('static/balancer.css', ('.balancer-view', '.balancer-group', '.balancer-track')),
         'balancer_scenario_web': ('templates/balancer.html', ('balancer_scenario(payload)',)),
         'balancer_scenario_pwa': ('templates/pwa/balancer.html', ('balancer_scenario(payload)',)),
         'balancer_custody_engine': ('custody_balancer.py', ('def compare_custody(', "'ideal_nominal'", "'ideal_feasible'", "'transfer_count'")),
