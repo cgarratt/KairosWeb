@@ -14,7 +14,7 @@ import hmac
 import requests
 from concurrent.futures import ThreadPoolExecutor
 import httpx
-from datetime import date, datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from admin_origin import same_origin_allowed, valid_logout_csrf
@@ -38,7 +38,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.30'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.33'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1828,8 +1828,8 @@ def _pwa_weekly_simulation(token, spot, observed):
     return {**leg, 'warnings': warnings, 'spot': spot, 'spot_observed': observed}
 
 
-def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=(), *, prices_only=False):
-    """Return Fibonacci targets, with allocation data for the web simulation."""
+def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
+    """Return Fibonacci targets and allocations for the Orders simulation."""
     if not leg or not leg.get('levels'):
         return None
     selling = leg['end']['price'] < leg['start']['price']
@@ -1846,11 +1846,6 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=(), *, prices_on
         saved = published_allocation(parameters, token, side) if not locked else None
     except OrderAllocationError as exc:
         saved, warning = None, str(exc)
-
-    if prices_only:
-        return {'selling': selling, 'locked': locked, 'saved': saved is not None, 'warning': warning,
-                'rows': [{**row, 'weight': saved[index] if saved is not None else None}
-                         for index, row in enumerate(rows)]}
 
     context = (buy or {}).get('weekly_context', {}).get(token, {})
     stage = 'o5' if selling else 'o4' if context.get('mode') == 'O4' else 'o2'
@@ -1922,7 +1917,7 @@ def orders_inbox_page():
     balance proposals. All outputs remain phase-1, non-executable.
     """
     requested_token = request.args.get('token', 'BTC').upper()
-    prices_only = request.path.startswith('/pwa/')
+    read_only = request.path.startswith('/pwa/')
     stage='MASTER y Spot MCP'
     try:
         observed,d=load_live_dashboard()  # MUST remain fail-closed.
@@ -1930,13 +1925,13 @@ def orders_inbox_page():
         active_tokens = {row['token'] for row in d['rows']}
         selected = requested_token if requested_token in active_tokens else 'BTC'
         selected_row = next((row for row in d['rows'] if row['token'] == selected), None)
-        if prices_only:
+        if read_only:
             stage = 'Tramo semanal'
             leg = _pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None
             return render_template('orders_web.html', master=APP_VERSION, tokens=sorted(active_tokens),
                                    selected=selected, selected_row=selected_row, leg=leg,
-                                   plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state, prices_only=True),
-                                   prices_only=True)
+                                   plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state),
+                                   read_only=True)
 
         from orders_workflow import registered_orders
 
@@ -1995,40 +1990,34 @@ def orders_inbox_page():
         if selected:
             try:
                 leg = _pwa_weekly_simulation(selected, None, None)
-                plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state, prices_only=prices_only)
+                plan = _pwa_fibonacci_plan(leg, selected, g.kairos_state)
             except Exception:
                 app.logger.exception('Orders weekly reference unavailable id=%s', incident)
         return render_template('orders_web.html', master=APP_VERSION, tokens=tokens,
-                               selected=selected, leg=leg, plan=plan, error_id=incident, prices_only=prices_only,
+                               selected=selected, leg=leg, plan=plan, error_id=incident, read_only=read_only,
                                issue='No se pudo actualizar ' + stage + '.'), 503
 
 
 @app.get('/mode/historial')
 def order_history_page():
-    from order_history import build_order_history, history_token
+    from order_history import (
+        DEFAULT_HISTORY_PERIOD, HISTORY_PERIODS, LIMA, build_order_history, history_period_start, history_token,
+    )
     from orders_workflow import registered_orders
 
     token = history_token(request.args.get('token', ''))
-    start = request.args.get('desde', '')
-    end = request.args.get('hasta', '')
-    filters = {'token': token, 'desde': start, 'hasta': end}
+    period = request.args.get('period', DEFAULT_HISTORY_PERIOD)
+    filters = {'token': token, 'period': period}
     tokens = {history_token(item) for item in g.kairos_state['tokens']}
     issue = None
     status = 200
     rows = []
     undated = 0
-    try:
-        start_date = date.fromisoformat(start) if start else None
-        end_date = date.fromisoformat(end) if end else None
-        if (start_date and start_date.isoformat() != start) or (end_date and end_date.isoformat() != end):
-            raise ValueError('Expected YYYY-MM-DD')
-        if start_date and end_date and start_date > end_date:
-            issue = 'La fecha Desde debe ser anterior o igual a Hasta.'
-    except ValueError:
-        issue = 'Selecciona fechas válidas.'
-    if issue:
-        status = 400
+    if period not in HISTORY_PERIODS:
+        issue, status = 'Selecciona un período de la lista.', 400
     else:
+        end = datetime.now(LIMA)
+        start = history_period_start(period, end)
         try:
             history = build_order_history(registered_orders(full_history=True))
             tokens.update(row['token'] for row in history if row['token'])
@@ -2038,21 +2027,19 @@ def order_history_page():
                 for row in history:
                     if token and row['token'] != token:
                         continue
-                    occurred = row['date'].date() if row['date'] else None
+                    occurred = row['date']
                     if occurred is None:
                         undated += 1
-                        if start_date or end_date:
-                            continue
-                    elif (start_date and occurred < start_date) or (end_date and occurred > end_date):
-                        continue
-                    rows.append(row)
-                rows.sort(key=lambda row: (row['date'] is not None, row['date']), reverse=True)
+                    elif start <= occurred <= end:
+                        rows.append(row)
+                rows.sort(key=lambda row: row['date'], reverse=True)
         except Exception:
             incident = uuid.uuid4().hex[:10]
             app.logger.exception('Order history read failed id=%s', incident)
             issue, status = f'No se pudo consultar el historial en Google Sheets. ID {incident}.', 503
 
     return render_template('order_history.html', master=APP_VERSION, tokens=sorted(tokens), filters=filters,
+                           periods=HISTORY_PERIODS, default_period=DEFAULT_HISTORY_PERIOD,
                            rows=rows, issue=issue, undated=undated), status
 
 

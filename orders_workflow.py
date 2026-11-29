@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from orders_inbox import VENUES
 
 TAB = '26_ORDENES_GESTION'
+ARCHIVE_TAB = '29_GESTION_HIST_20261121'
 HEADERS = (
     'event_id', 'kairos_order_id', 'revision', 'actualizado_utc', 'snapshot_referencia',
     'venue', 'token', 'lado', 'tramo', 'origen', 'estado', 'exchange_order_id',
@@ -207,17 +208,22 @@ def to_sheet_row(item):
 def registered_orders(*, full_history=False):
     """Read the management journal and canonical orders and fills."""
     from kairos_sheets_features import _sheet_ids, _api
-    have_tab = TAB in _sheet_ids()
+    sheetids = _sheet_ids()
+    have_tab = TAB in sheetids
+    have_archive = full_history and ARCHIVE_TAB in sheetids
     journal_end = 'W' if full_history else 'W2000'
     canonical_end = 'P' if full_history else 'P250'
     sources = ([f"'{TAB}'!A1:{journal_end}"] if have_tab else []) + [
         f"'05_ORDENES'!A4:{canonical_end}", f"'06_FILLS'!A4:{canonical_end}"]
+    if have_archive:
+        sources.insert(len(sources) - 2, f"'{ARCHIVE_TAB}'!A1:W")
     params = [('ranges', source) for source in sources] + [('valueRenderOption', 'UNFORMATTED_VALUE')]
     result = _api('GET', '/values:batchGet', params=params)
     ranges = result.get('valueRanges') or []
     if len(ranges) != len(sources):
         raise WorkflowError('INCOMPLETE_READ', 'Datos incompletos del historial')
     events=events_from_rows(ranges[0].get('values',[])) if have_tab else []
+    archived = events_from_rows(ranges[-3].get('values', [])) if have_archive else []
     historical=[]
     for r in ranges[-2].get('values',[])[1:]:
         if r and len(r)>11 and str(r[11]).upper() in ('FILLED','COMPLETED'):
@@ -229,7 +235,7 @@ def registered_orders(*, full_history=False):
     for rec in current:
         rec['conciliacion']=('CONCILIADA_EN_05' if rec['estado']=='EJECUTADA' and (rec['venue'],str(rec.get('exchange_order_id') or '')) in reconciled else rec['conciliacion'])
     for rec in current:rec['display_status']=execution_display_status(rec)
-    return {'canonical_rows':ranges[-2].get('values',[]),'fill_rows':ranges[-1].get('values',[]),'records':current,'historical':historical,'ledger_present':have_tab,
+    return {'canonical_rows':ranges[-2].get('values',[]),'fill_rows':ranges[-1].get('values',[]),'records':current,'archived_events':archived,'historical':historical,'ledger_present':have_tab,
             'unreconciled':sum(r['estado'] in ('CONFIRMADA','PARCIAL','EJECUTADA') and r['conciliacion']!='CONCILIADA_EN_05' for r in current)}
 
 

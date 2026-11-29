@@ -1,0 +1,12 @@
+{
+  "version": "4.8.33",
+  "base": "4.8.30",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Reparto publicado O5 y prioridad del reparto guardado",
+    "Unidades descontando reservas, casos sin base y protección BTC",
+    "PWA de solo consulta y cuatro columnas en emulación iPhone 13",
+    "Precio objetivo del ejemplo ETH"
+  ],
+  "deployed": false
+}

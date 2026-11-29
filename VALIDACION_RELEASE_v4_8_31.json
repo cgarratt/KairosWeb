@@ -1,0 +1,12 @@
+{
+  "version": "4.8.31",
+  "base": "4.8.30",
+  "status": "PASSED_LOCAL_WITH_MASTER_SAMPLE",
+  "verified": [
+    "43 órdenes ejecutadas con importe",
+    "41 fechas vinculadas por Exchange, ID, token, lado y estado",
+    "Importe en USDT o USDC, deduplicación de fills, fechas en Lima, filtros y vista sin columna Registro"
+  ],
+  "master_modified": false,
+  "deployed": false
+}

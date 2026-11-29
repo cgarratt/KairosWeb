@@ -1,11 +1,31 @@
 """Read-only history across the order journal and canonical ledgers."""
-from datetime import datetime
+from calendar import monthrange
+from datetime import datetime, timedelta
+from decimal import Decimal
+from math import isfinite
 from zoneinfo import ZoneInfo
 
 LIMA = ZoneInfo('America/Lima')
 VISIBLE_STATES = {'CONFIRMADA', 'EJECUTADA'}
 CANONICAL_STATES = {'CONFIRMADA': 'CONFIRMADA', 'FILLED': 'EJECUTADA', 'COMPLETED': 'EJECUTADA'}
 VERIFIED_FILLS = {'SI', 'TRUE', 'CONCILIADO', 'VERIFICADO'}
+HISTORY_PERIODS = {
+    'day': 'Last day',
+    'week': 'Last week',
+    'month': 'Last month',
+    'three-months': 'Last three months',
+    'year': 'Last year',
+}
+DEFAULT_HISTORY_PERIOD = 'year'
+
+
+def history_period_start(period, end):
+    if period in ('day', 'week'):
+        return end - timedelta(days={'day': 1, 'week': 7}[period])
+    months = {'month': 1, 'three-months': 3, 'year': 12}[period]
+    year, month_index = divmod(end.year * 12 + end.month - 1 - months, 12)
+    month = month_index + 1
+    return end.replace(year=year, month=month, day=min(end.day, monthrange(year, month)[1]))
 
 
 def history_token(value):
@@ -24,7 +44,44 @@ def _timestamp(value):
 
 
 def _exchange_key(venue, order_id):
-    return (venue.strip().casefold(), order_id.strip()) if venue and order_id else None
+    venue = str(venue or '').strip().casefold()
+    order_id = str(order_id or '').strip()
+    return (venue, order_id) if venue and order_id else None
+
+
+def _amount(value):
+    return Decimal(str(value)) if type(value) in (int, float) and isfinite(value) and value > 0 else None
+
+
+def _fill_details(rows):
+    fills = {}
+    for cells in rows[1:]:
+        if len(cells) <= 13 or str(cells[13]).strip().upper() not in VERIFIED_FILLS:
+            continue
+        key = _exchange_key(cells[0], cells[1])
+        if key is None:
+            continue
+        trade_id = str(cells[2] or '').strip()
+        group = fills.setdefault(key, {})
+        identity = (trade_id, history_token(cells[3]), str(cells[4]).strip().upper())
+        details = (_timestamp(cells[5]), _amount(cells[10]))
+        if identity in group and group[identity] != details:
+            group[identity] = (None, None)
+        else:
+            group[identity] = details
+    return fills
+
+
+def _archived_dates(events):
+    dates = {}
+    for event in events:
+        key = _exchange_key(event.get('venue'), event.get('exchange_order_id'))
+        date = _timestamp(event.get('actualizado_utc'))
+        if key is None or date is None or event['estado'] not in VISIBLE_STATES:
+            continue
+        match = (key, history_token(event['token']), event['lado'], event['estado'])
+        dates[match] = min(dates.get(match, date), date)
+    return dates
 
 
 def build_order_history(registry):
@@ -42,23 +99,17 @@ def build_order_history(registry):
             'side': record['lado'], 'status': status, 'stage': record.get('tramo'),
             'date': _timestamp(record.get('actualizado_utc')), 'date_label': 'Registro de gestión',
             'quantity': record.get('unidades_ejecutadas' if executed else 'unidades_previstas'),
-            'source': 'Gestión', 'reconciled': record.get('conciliacion') == 'CONCILIADA_EN_05',
+            'amount': _amount(record.get('importe_ejecutado' if executed else 'importe_previsto')),
+            'currency': record.get('moneda_cotizada'),
+            'reconciled': record.get('conciliacion') == 'CONCILIADA_EN_05',
         }
         orders.append(row)
         key = _exchange_key(venue, order_id)
         if key:
             by_exchange[key] = row
 
-    fills = {}
-    for cells in registry.get('fill_rows', [])[1:]:
-        if len(cells) <= 13 or str(cells[13]).strip().upper() not in VERIFIED_FILLS:
-            continue
-        key = _exchange_key(str(cells[0] or ''), str(cells[1] or ''))
-        if key:
-            date = _timestamp(cells[5])
-            if key not in fills or (date is not None and (fills[key] is None or date > fills[key])):
-                fills[key] = date
-
+    fills = _fill_details(registry.get('fill_rows', []))
+    archived_dates = _archived_dates(registry.get('archived_events', []))
     for cells in registry.get('canonical_rows', [])[1:]:
         if len(cells) <= 14 or not cells[14]:
             continue
@@ -67,22 +118,39 @@ def build_order_history(registry):
             continue
         venue, order_id = str(cells[0] or ''), str(cells[1] or '')
         key = _exchange_key(venue, order_id)
+        token, side = history_token(cells[2]), str(cells[3]).strip().upper()
         existing = by_exchange.get(key)
         executed = status == 'EJECUTADA'
         if existing and existing['status'] == 'EJECUTADA' and not executed:
             continue
-        date = fills.get(key) if executed else None
-        label = 'Último fill fechado'
+        matching = {trade_id: details for (trade_id, asset, direction), details in fills.get(key, {}).items()
+                    if asset == token and direction == side} if executed else {}
+        if '' in matching and len(matching) > 1:
+            matching = {trade_id: details for trade_id, details in matching.items() if trade_id}
+            # Mixed aggregate and individual fills do not establish a complete total.
+            amount = None
+        else:
+            amounts = [details[1] for details in matching.values()]
+            amount = sum(amounts) if amounts and all(item is not None for item in amounts) else None
+        date = max((details[0] for details in matching.values() if details[0]), default=None)
+        label = 'Última ejecución en exchange'
         if date is None:
             date = _timestamp(cells[13]) or _timestamp(cells[12])
             label = 'Fecha del registro contable'
-        if date is None and existing and existing['status'] == status:
-            date, label = existing['date'], existing['date_label']
+        same_order_state = existing and existing['status'] == status and existing['token'] == token and existing['side'] == side
+        if date is None:
+            date = (existing['date'] if same_order_state else None) or archived_dates.get((key, token, side, status))
+            label = 'Registro de gestión'
+        currency = 'USDC' if venue.strip().casefold() == 'hyperliquid' and token == 'HYPE' else 'USDT'
+        if not executed:
+            amount = _amount(cells[9])
+        if amount is None and same_order_state and existing['currency'] == currency:
+            amount = existing['amount']
         row = {
-            'id': order_id or (existing['id'] if existing else ''), 'venue': venue, 'token': history_token(cells[2]),
-            'side': str(cells[3]).strip().upper(), 'status': status, 'stage': cells[5],
-            'date': date, 'date_label': label, 'quantity': cells[8 if executed else 7],
-            'source': 'Contabilidad', 'reconciled': executed and key in fills,
+            'id': order_id or (existing['id'] if existing else ''), 'venue': venue, 'token': token,
+            'side': side, 'status': status, 'stage': cells[5], 'date': date, 'date_label': label,
+            'quantity': cells[8 if executed else 7], 'amount': amount, 'currency': currency,
+            'reconciled': bool(matching),
         }
         if existing:
             existing.update(row)

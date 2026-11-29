@@ -1,0 +1,11 @@
+{
+  "version": "4.8.32",
+  "base": "4.8.30",
+  "status": "PASSED_LOCAL_WITH_MASTER_SAMPLE",
+  "verified": [
+    "Cinco períodos, selección inicial Last year y combinación con token",
+    "Límites en hora de Lima y meses cortos",
+    "Conservación de importes y fechas de gestión"
+  ],
+  "deployed": false
+}
