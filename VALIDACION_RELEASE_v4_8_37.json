@@ -1,0 +1,12 @@
+{
+  "version": "4.8.37",
+  "base": "4.8.33",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Apertura de Portafolio PWA con caché ausente, reciente, vencida o inválida",
+    "Consultas concurrentes comparten una observación reciente",
+    "KuCoin primero, respaldo ante falla permitida y rechazo de valoración con cotizaciones inválidas",
+    "Inicio, autorización y navegación de la PWA, Portafolio web y /health"
+  ],
+  "deployed": false
+}

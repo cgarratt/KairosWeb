@@ -38,7 +38,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.36'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.37'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -368,7 +368,7 @@ def _invalidate_historical_cache():
     with _HIST_LOCK:
         _HIST_CACHE.clear()
 
-# Binance is read exclusively from the last explicit dashboard load.
+# Spot and historical data share the last validated market snapshot.
 _BINANCE_SNAPSHOT = None
 _BINANCE_SNAPSHOT_LOCK = threading.RLock()
 _BINANCE_SNAPSHOT_PATH = Path(os.getenv('KAIROS_MARKET_SNAPSHOT_FILE','/tmp/kairos-market-snapshot.json'))
@@ -681,7 +681,7 @@ def market_cache_status():
             'retry_at_utc':pause.retry_at_utc if pause else None,
             'http_status':pause.http_status if pause else None,
             'last_valid_observed_at':observed, 'cache_age_seconds':age,
-            'cache_state':'SNAPSHOT' if observed else 'EMPTY', 'refresh_policy':'MANUAL', 'spot_is_live':False}
+            'cache_state':'SNAPSHOT' if observed else 'EMPTY', 'refresh_policy':'PWA_PORTFOLIO_OR_MANUAL', 'spot_is_live':False}
 
 
 def _http_status(exc):
@@ -1039,6 +1039,8 @@ def _validate_spot_payload(data, *, required_tokens=None):
     if not required.issubset(prices):
         raise RuntimeError('Missing one or more Kairos assets')
     observed = data.get('as_observed_utc')
+    if not isinstance(observed, str):
+        raise ValueError('Missing Spot timestamp')
     timestamp=datetime.fromisoformat(observed.replace('Z','+00:00'))
     if timestamp.tzinfo is None:raise ValueError('Spot timestamp must declare timezone')
     age=(datetime.now(timezone.utc)-timestamp.astimezone(timezone.utc)).total_seconds()
@@ -1702,7 +1704,9 @@ def integral_portfolio_page(mobile=False):
     attempt_utc = datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
     stage = 'MARKET_SPOT_MCP'
     try:
-        observed, live = load_live_dashboard()
+        # Mobile startup shares the manual refresh path, which reuses recent Spot
+        # under the fetch lock and keeps the original provider timestamp.
+        observed, live = load_live_dashboard(force=mobile)
         if g.kairos_state['read_only_valuation']:
             return render_template('portfolio_read_only.html', master=APP_VERSION,
                                    valuation=_published_valuation(live, observed))

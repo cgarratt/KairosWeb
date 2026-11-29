@@ -8,12 +8,12 @@
    const date=new Date(value);if(!Number.isFinite(date.getTime()))return null;
    const time=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
    const full=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(date);
-   return {label:'Spot: '+time,title:'Observado: '+full+' · Lima. No se actualiza automáticamente.'};
+   return {label:'Spot: '+time,title:'Observado: '+full+' · Lima.'};
  }
  root.KairosSpotTime={formatSpotTime};
  if(typeof module!=='undefined'&&module.exports)module.exports={formatSpotTime};
 })(globalThis);
-/* No Binance request on page load; only the explicit refresh button loads data. */
+/* Read Spot status and handle explicit refreshes. */
 (()=>{'use strict';
  if(typeof document==='undefined')return;
  const btn=document.getElementById('spot-refresh');const label=document.getElementById('spot-observed');
