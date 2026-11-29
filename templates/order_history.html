@@ -37,7 +37,7 @@
           <thead>
             <tr>
               <th scope="col">Fecha</th><th scope="col">Token</th><th scope="col">Lado</th>
-              <th scope="col">Estado</th><th scope="col">Unidades</th><th scope="col">Importe</th><th scope="col">Exchange</th>
+              <th scope="col">Estado</th><th scope="col">Unidades</th><th scope="col">Precio por unidad</th><th scope="col">Importe</th><th scope="col">Exchange</th>
               <th scope="col">Tramo</th><th scope="col">ID de orden</th>
             </tr>
           </thead>
@@ -52,6 +52,13 @@
                 {% if row.status == 'EJECUTADA' %}<small>{{ 'Conciliada' if row.reconciled else 'Conciliación pendiente' }}</small>{% endif %}
               </td>
               <td data-private="units">{{ row.quantity if row.quantity is number else '—' }}</td>
+              <td>
+                {% if row.price is not none and row.currency %}
+                {% set formatted_price = '{:,.12f}'.format(row.price).rstrip('0').rstrip('.') %}
+                {{ '{:.6g}'.format(row.price) if formatted_price == '0' else formatted_price }} {{ row.currency }}
+                <small>{{ row.price_label }}</small>
+                {% else %}—{% endif %}
+              </td>
               <td data-private="money">{{ '{:,.2f}'.format(row.amount) ~ ' ' ~ row.currency if row.amount is not none and row.currency else '—' }}</td>
               <td>{{ row.venue or '—' }}</td><td>{{ row.stage or '—' }}</td>
               <td class="history-id">{{ row.id or '—' }}</td>

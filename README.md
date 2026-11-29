@@ -1,4 +1,4 @@
-# KairosWeb 4.8.33 · PWA v1
+# KairosWeb 4.8.34 · PWA v1
 
 El icono del iPhone abre el Portafolio en `/pwa/`. La PWA incluye Portafolio, Balancer y Órdenes. Forecast se consulta desde la versión web.
 
@@ -9,7 +9,7 @@ El icono del iPhone abre el Portafolio en `/pwa/`. La PWA incluye Portafolio, Ba
 - Las rutas web anteriores de Compras y Ventas redirigen a Órdenes. Forecast sigue disponible en la Web.
 - **Órdenes** usa una tabla de dos pivotes. Si P2 es menor, muestra objetivos de venta y extensiones al alza con las unidades libres en Exchange. Si P2 es mayor, muestra objetivos de compra y extensiones a la baja con el presupuesto ya asignado al token. Cada token puede tener un reparto de compra y otro de venta. En Web, el reparto guardado tiene prioridad sobre la referencia general del Master. Aplicar actualiza la simulación local. Guardar publica el reparto del lado que corresponde al tramo semanal en 12_PARAMETROS_KAIROS y requiere sesión administrativa activa e identidad editora de Google Sheets en Render. Todos los niveles deben sumar 100 %. La PWA consulta el reparto guardado y, en su ausencia, usa los porcentajes publicados del Master. Las unidades estimadas aplican el reparto al saldo libre en Exchange, descontadas las unidades reservadas.
 
-En la Web, **Historial** permite consultar órdenes confirmadas y ejecutadas por token y período relativo en hora de Lima. Last year es el período inicial. Cuando falta la hora confirmada de ejecución, Historial indica si muestra la fecha contable o la de registro de gestión, incluso si esta última está archivada. El resultado indica cuántas órdenes sin fecha quedaron fuera del filtro. El importe se indica en la moneda original y representa el bruto ejecutado o el compromiso de la orden confirmada.
+En la Web, **Historial** permite consultar órdenes confirmadas y ejecutadas por token y período relativo en hora de Lima. Last year es el período inicial. Cuando falta la hora confirmada de ejecución, Historial indica si muestra la fecha contable o la de registro de gestión, incluso si esta última está archivada. El resultado indica cuántas órdenes sin fecha quedaron fuera del filtro. El precio por unidad muestra el promedio de ejecución ponderado por unidades, el precio registrado o el precio límite o previsto en órdenes confirmadas. El importe se indica en la moneda original y representa el bruto ejecutado o el compromiso de la orden confirmada.
 
 Configuración está disponible en la Web. Cuando el MASTER desactiva la reserva automática, Objetivos de gestión muestra el estado de Balancer y permite editar los demás objetivos sin publicar parámetros de reserva. En Órdenes, P1 y P2 muestran su fecha UTC.
 
@@ -21,6 +21,6 @@ En Seguimiento del portafolio, Precio Spot aparece justo después de Token.
 
 ## Publicar en Render
 
-1. Extrae el ZIP completo en la raíz del repositorio de KairosWeb en la raíz del repositorio conectado a KairosWeb.
+1. Aplica el parche sobre la versión 4.8.33 en la raíz del repositorio de KairosWeb en la raíz del repositorio conectado a KairosWeb.
 2. Publica la versión. Render instala las dependencias desde `requirements.txt`.
-3. Comprueba que `/health` muestra 4.8.33 y que puedes iniciar sesión en `/pwa/`.
+3. Comprueba que `/health` muestra 4.8.34 y que puedes iniciar sesión en `/pwa/`.

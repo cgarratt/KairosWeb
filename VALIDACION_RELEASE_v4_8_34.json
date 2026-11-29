@@ -1,0 +1,10 @@
+{
+  "version": "4.8.34",
+  "base": "4.8.33",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Precio promedio ponderado con unidades brutas, deduplicación, precio límite, USDT y USDC, caso sin dato y renderizado",
+    "Endpoint /health en local"
+  ],
+  "deployed": false
+}

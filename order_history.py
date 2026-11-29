@@ -3,6 +3,7 @@ from calendar import monthrange
 from datetime import datetime, timedelta
 from decimal import Decimal
 from math import isfinite
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 LIMA = ZoneInfo('America/Lima')
@@ -53,6 +54,16 @@ def _amount(value):
     return Decimal(str(value)) if type(value) in (int, float) and isfinite(value) and value > 0 else None
 
 
+class Fill(NamedTuple):
+    time: datetime | None
+    amount: Decimal | None
+    units: Decimal | None
+
+
+def _unit_price(amount, units):
+    return amount / units if amount is not None and units is not None else None
+
+
 def _fill_details(rows):
     fills = {}
     for cells in rows[1:]:
@@ -64,9 +75,9 @@ def _fill_details(rows):
         trade_id = str(cells[2] or '').strip()
         group = fills.setdefault(key, {})
         identity = (trade_id, history_token(cells[3]), str(cells[4]).strip().upper())
-        details = (_timestamp(cells[5]), _amount(cells[10]))
+        details = Fill(_timestamp(cells[5]), _amount(cells[10]), _amount(cells[6]))
         if identity in group and group[identity] != details:
-            group[identity] = (None, None)
+            group[identity] = Fill(None, None, None)
         else:
             group[identity] = details
     return fills
@@ -94,12 +105,14 @@ def build_order_history(registry):
         executed = status == 'EJECUTADA'
         order_id = str(record.get('exchange_order_id') or '')
         venue = str(record.get('venue') or '')
+        quantity = record.get('unidades_ejecutadas' if executed else 'unidades_previstas')
+        amount = _amount(record.get('importe_ejecutado' if executed else 'importe_previsto'))
         row = {
             'id': order_id or record['kairos_order_id'], 'venue': venue, 'token': history_token(record['token']),
             'side': record['lado'], 'status': status, 'stage': record.get('tramo'),
             'date': _timestamp(record.get('actualizado_utc')), 'date_label': 'Registro de gestión',
-            'quantity': record.get('unidades_ejecutadas' if executed else 'unidades_previstas'),
-            'amount': _amount(record.get('importe_ejecutado' if executed else 'importe_previsto')),
+            'quantity': quantity, 'amount': amount, 'price': _unit_price(amount, _amount(quantity)),
+            'price_label': 'Promedio registrado' if executed else 'Precio previsto',
             'currency': record.get('moneda_cotizada'),
             'reconciled': record.get('conciliacion') == 'CONCILIADA_EN_05',
         }
@@ -125,14 +138,19 @@ def build_order_history(registry):
             continue
         matching = {trade_id: details for (trade_id, asset, direction), details in fills.get(key, {}).items()
                     if asset == token and direction == side} if executed else {}
+        price = None
+        price_label = 'Promedio de ejecución'
         if '' in matching and len(matching) > 1:
             matching = {trade_id: details for trade_id, details in matching.items() if trade_id}
             # Mixed aggregate and individual fills do not establish a complete total.
             amount = None
         else:
-            amounts = [details[1] for details in matching.values()]
+            amounts = [fill.amount for fill in matching.values()]
             amount = sum(amounts) if amounts and all(item is not None for item in amounts) else None
-        date = max((details[0] for details in matching.values() if details[0]), default=None)
+            units = [fill.units for fill in matching.values()]
+            if units and all(item is not None for item in units):
+                price = _unit_price(amount, sum(units))
+        date = max((fill.time for fill in matching.values() if fill.time), default=None)
         label = 'Última ejecución en exchange'
         if date is None:
             date = _timestamp(cells[13]) or _timestamp(cells[12])
@@ -144,13 +162,20 @@ def build_order_history(registry):
         currency = 'USDC' if venue.strip().casefold() == 'hyperliquid' and token == 'HYPE' else 'USDT'
         if not executed:
             amount = _amount(cells[9])
-        if amount is None and same_order_state and existing['currency'] == currency:
-            amount = existing['amount']
+            price = _amount(cells[6])
+            price_label = 'Precio límite' if price is not None else 'Precio previsto'
+            if price is None:
+                price = _unit_price(amount, _amount(cells[7]))
+        if same_order_state and existing['currency'] == currency:
+            if amount is None:
+                amount = existing['amount']
+            if price is None:
+                price, price_label = existing['price'], existing['price_label']
         row = {
             'id': order_id or (existing['id'] if existing else ''), 'venue': venue, 'token': token,
             'side': side, 'status': status, 'stage': cells[5], 'date': date, 'date_label': label,
             'quantity': cells[8 if executed else 7], 'amount': amount, 'currency': currency,
-            'reconciled': bool(matching),
+            'price': price, 'price_label': price_label, 'reconciled': bool(matching),
         }
         if existing:
             existing.update(row)
