@@ -1,0 +1,13 @@
+{
+  "version": "4.8.36",
+  "base": "4.8.33",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Apertura Horizonte sin dependencia del Master ni del mercado",
+    "Continuación automática, enlace manual, respaldo sin JavaScript y preferencia de movimiento reducido",
+    "Protección de Portafolio y rutas PWA, sesión y /health",
+    "Regresión de custodia en Web/PWA e importes y precios de Historial"
+  ],
+  "iphone_physical_verified": false,
+  "deployed": false
+}

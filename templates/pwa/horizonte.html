@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#091120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="{{ url_for('static', filename='pwa/manifest.webmanifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='pwa/icon-180.png') }}">
+  <meta http-equiv="refresh" content="2;url={{ url_for('pwa_home') }}">
+  <title>KairosCripto</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { background: #091120; color: #f2f7ff; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; }
+    main {
+      position: relative; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      background: radial-gradient(ellipse 62% 47% at 51% 51%, #142d50 0%, #0d192c 47%, transparent 100%);
+    }
+    .brand { display: grid; justify-items: center; gap: 1.25rem; }
+    .brand img { width: clamp(4rem, 25vw, 7rem); height: auto; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 9vw, 3rem); line-height: 1.05; letter-spacing: -.05em; }
+    .continue {
+      position: absolute; bottom: max(10%, calc(env(safe-area-inset-bottom) + 1rem));
+      display: grid; justify-items: center; gap: .75rem; padding: .5rem; color: #b8c9e4;
+      font-size: .95rem; text-align: center;
+    }
+    .continue::before {
+      content: ''; width: 3.5rem; height: 2px; border-radius: 1rem;
+      background: linear-gradient(90deg, #28425f, #82e8fb);
+    }
+    @media (max-height: 320px) { .brand { grid-auto-flow: column; align-items: center; gap: .75rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">
+      <img src="{{ url_for('static', filename='kairos-horizon.svg') }}" width="128" height="128" alt="">
+      <h1>KairosCripto</h1>
+    </div>
+    <a class="continue" id="portfolio-link" href="{{ url_for('pwa_home') }}" aria-label="Abrir Portafolio">Cargando portafolio</a>
+  </main>
+  <script>
+    const portfolio = document.getElementById('portfolio-link');
+    const openPortfolio = () => window.location.replace(portfolio.href);
+    window.setTimeout(openPortfolio, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600);
+  </script>
+</body>
+</html>

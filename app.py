@@ -38,7 +38,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.35'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.36'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -184,7 +184,7 @@ def _portfolio_authorized():
 def authenticate():
     path = request.path
     # Static assets and Render liveness are public. API values remain private.
-    if request.endpoint == 'legacy_trade_page' or path == '/health' or path.startswith('/static/') or path in ('/login', '/logout', '/api/modes', '/pwa/sw.js'):
+    if request.endpoint in ('legacy_trade_page', 'pwa_launch') or path == '/health' or path.startswith('/static/') or path in ('/login', '/logout', '/api/modes', '/pwa/sw.js'):
         return None
     if not _portfolio_authorized():
         if path == '/pwa' or path.startswith('/pwa/'):
@@ -285,7 +285,7 @@ def bind_published_sheet():
     independent={'/health','/api/mcp-status','/api/mcp-config-check','/api/mcp-diagnostics',
                  '/api/alerts/unread','/api/alerts/read','/api/alerts/read-all',
                  '/api/history/refresh','/api/market-status','/api/modes','/api/hype-macro','/api/sheets-status', '/api/mcp-refresh', '/api/health/diagnostics'}
-    if request.endpoint in ('legacy_trade_page', 'pwa_forecast_redirect') or request.path in independent or request.path in ('/','/login','/logout','/admin/login','/api/admin/session','/pwa','/pwa/sw.js') or request.path=='/settings' or request.path.startswith('/static/'):
+    if request.endpoint in ('legacy_trade_page', 'pwa_forecast_redirect', 'pwa_launch') or request.path in independent or request.path in ('/','/login','/logout','/admin/login','/api/admin/session','/pwa','/pwa/sw.js') or request.path=='/settings' or request.path.startswith('/static/'):
         return None
     try:
         valuation_only = request.endpoint in ('pwa_home', 'integral_portfolio_page', 'portfolio', 'spot_refresh')
@@ -1670,7 +1670,12 @@ def pwa_worker():
     return app.send_static_file('pwa/sw.js')
 
 
-@app.get('/pwa/')
+@app.get('/pwa/', strict_slashes=False)
+def pwa_launch():
+    return render_template('pwa/horizonte.html', master=APP_VERSION)
+
+
+@app.get('/pwa/portafolio')
 def pwa_home():
     return integral_portfolio_page(mobile=True)
 
