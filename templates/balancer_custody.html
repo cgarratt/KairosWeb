@@ -1,0 +1,53 @@
+{% set custody = payload.custody_comparison %}
+{% if custody %}
+<section class="balancer-distribution balancer-custody" id="custody-balancer" aria-labelledby="custody-title">
+  <h3 id="custody-title">Custodia · Transferencias sugeridas</h3>
+  {% if custody.error %}
+  <p role="status">{{ custody.error }}</p>
+  {% else %}
+  <p>Propuestas manuales desde Exchange hacia HODL o Core. Se calculan sobre las unidades publicadas, descontando las reservas SELL y conservando la meta de Exchange. Cada propuesta supera el {{ custody.minimum_transfer_pct | int }} % de las unidades del token.</p>
+  {% if custody.transfers %}
+  <div class="balancer-card">
+    <table data-sort-disabled="true" aria-label="Transferencias sugeridas entre custodias">
+      <thead><tr><th scope="col">Token</th><th scope="col">Origen → destino</th><th scope="col" class="balancer-num">Unidades</th><th scope="col" class="balancer-num">% del token</th></tr></thead>
+      <tbody>
+        {% for move in custody.transfers %}
+        <tr class="balancer-token">
+          <th scope="row">{{ move.token }}</th>
+          <td>{{ move.source }} → {{ move.destination }}</td>
+          <td class="balancer-num" data-private="units">{{ move.units }}</td>
+          <td class="balancer-num">{{ '%.2f' | format(move.percent_total) }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Sin transferencias que cumplan el umbral y las restricciones de custodia.</p>
+  {% endif %}
+
+  <details class="balancer-custody-details">
+    <summary>Ver distribución por token</summary>
+    <p>Los porcentajes corresponden a cada token. La distribución posterior simula solo las transferencias de custodia.</p>
+    <div class="balancer-card">
+      <table data-sort-disabled="true" aria-label="Distribución actual, meta y posterior por custodia">
+        <thead><tr><th scope="col">Token</th><th scope="col">Custodia</th><th scope="col" class="balancer-num">Actual</th><th scope="col" class="balancer-num">Meta</th><th scope="col" class="balancer-num">Posterior</th></tr></thead>
+        {% for row in custody.rows %}
+        <tbody>
+          {% for key, label in [('hodl', 'HODL'), ('core', 'Core'), ('exchange', 'Exchange')] %}
+          <tr>
+            {% if loop.first %}<th scope="rowgroup" rowspan="3">{{ row.token }} <small>{{ row.tier }}</small></th>{% endif %}
+            <th scope="row">{{ label }}</th>
+            <td class="balancer-num">{{ '%.2f' | format(row.current_pct[key]) }}%</td>
+            <td class="balancer-num">{{ '%.2f' | format(row.policy_pct[key]) }}%</td>
+            <td class="balancer-num">{{ '%.2f' | format(row.feasible_pct[key]) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}

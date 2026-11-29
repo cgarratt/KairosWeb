@@ -110,3 +110,12 @@
   .balancer-view [data-balancer-movements] thead th:nth-child(3) { width: 31%; }
   .balancer-view .table-sort-button { gap: .1rem; white-space: normal; }
 }
+
+.balancer-custody-details { margin-top: 1rem; }
+.balancer-custody-details summary { cursor: pointer; font-weight: 650; }
+.balancer-custody-details > p { color: var(--muted); }
+.balancer-custody-details th[scope="rowgroup"] small { display: block; color: var(--muted); }
+@media (max-width: 600px) {
+  .balancer-view .balancer-custody table .balancer-token td { white-space: normal; }
+  .balancer-view .balancer-custody table .balancer-num { overflow-wrap: anywhere; }
+}

@@ -38,7 +38,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.34'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.35'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -1170,7 +1170,9 @@ def _forecast_pivot_rows(rows, weekly_context):
 
 def build_mode_payload(slug, d, observed):
     if slug == 'balancer':
-        return balancer_report(d, observed)
+        payload = balancer_report(d, observed)
+        payload['custody_comparison'] = balancer_custody_report(_active_rows(d['rows']))
+        return payload
 
     d = _active_dashboard(d)
     rows = sorted(d['rows'], key=lambda x: x['value'], reverse=True)
@@ -1562,6 +1564,25 @@ def build_mode_payload(slug, d, observed):
         }
 
     raise KeyError(slug)
+
+
+def balancer_custody_report(rows):
+    from custody_balancer import CustodyError, compare_custody
+
+    # Use published custody buckets. Their sum is the basis for each transfer.
+    state = g.kairos_state
+    if state.get('read_only_valuation'):
+        return {'error': 'El snapshot solo admite valoración. Revisa la conciliación del Master.'}
+    positions = {row['token']: {'tier': row['tier'], 'hodl': row['hodl_units'],
+                               'core': row['core_units'], 'exchange': row['exchange_units']}
+                 for row in rows}
+    reserved = {row['token']: row.get('reserved_sell_units', 0) for row in rows}
+    try:
+        return compare_custody(positions, state.get('custody_policy'), reserved_exchange=reserved,
+                               min_transfer_fraction=.05)
+    except CustodyError as exc:
+        app.logger.warning('Balancer custody unavailable: %s', exc)
+        return {'error': 'No se pudo validar la custodia publicada. Revisa posiciones, metas por Tier y reservas SELL.'}
 
 
 def balancer_report(d, observed):
@@ -2728,6 +2749,7 @@ def _deployed_asset_status():
         'balancer_scenario_styles': ('static/balancer.css', ('.balancer-view', '.balancer-group', '.balancer-track')),
         'balancer_scenario_web': ('templates/balancer.html', ('balancer_scenario(payload)',)),
         'balancer_scenario_pwa': ('templates/pwa/balancer.html', ('balancer_scenario(payload)',)),
+        'balancer_custody_section': ('templates/balancer_custody.html', ('custody-balancer', 'custody.transfers', 'row.feasible_pct')),
         'balancer_custody_engine': ('custody_balancer.py', ('def compare_custody(', "'ideal_nominal'", "'ideal_feasible'", "'transfer_count'")),
         'buy_custom_fibo_ui': ('templates/trade_sim.html', ('id="fibo-split-reset"', 'id="fibo-split-apply"', 'refreshFiboDraft', 'showFiboControls();paint();')),
         'forecast_elliott_table': ('templates/forecast.html', ('Simulación - Ondas Elliott', '<th>O5 (SH3)</th>')),

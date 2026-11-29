@@ -1,0 +1,12 @@
+{
+  "version": "4.8.35",
+  "base": "4.8.33",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "restored_reference": "4.8.13",
+  "verified": [
+    "Balancer Web y PWA: transferencias, estados sin propuestas y snapshot solo valoración",
+    "Umbral superior al 5 %, reservas SELL, conservación y custodia protegida",
+    "Regresión en precios de Historial y /health"
+  ],
+  "deployed": false
+}

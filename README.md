@@ -1,8 +1,8 @@
-# KairosWeb 4.8.34 · PWA v1
+# KairosWeb 4.8.35 · PWA v1
 
 El icono del iPhone abre el Portafolio en `/pwa/`. La PWA incluye Portafolio, Balancer y Órdenes. Forecast se consulta desde la versión web.
 
-- **Balancer** presenta una sección en Web y PWA. La primera tabla muestra ventas SOBRE y compras INFRA financiadas con ingresos brutos simulados y reserva Balancer libre, si existe. La segunda tabla compara el peso actual, meta y peso tras ambas operaciones.
+- **Balancer** presenta una sección en Web y PWA. La primera tabla muestra ventas SOBRE y compras INFRA financiadas con ingresos brutos simulados y reserva Balancer libre, si existe. La segunda tabla compara el peso actual, meta y peso tras ambas operaciones. Custodia recupera las transferencias sugeridas de Exchange a HODL o Core en Web y PWA. Usa posiciones y metas por Tier publicadas, respeta las reservas SELL y muestra movimientos mayores al 5 % de las unidades del token. El detalle compara la distribución actual, la meta y la posterior a las transferencias simuladas.
 - En Órdenes Web y PWA, BTC es el token inicial y cambiarlo carga de inmediato P1, P2 y Spot, ordenados de mayor a menor por precio. En iPhone, la PWA muestra el nivel, el precio objetivo por token, el reparto y, en ventas, las unidades estimadas por nivel. En ventas se muestran solo las extensiones 1.272, 1.618, 2 y 2.618, con un reparto de 100 %. Las compras conservan su cálculo.
 - Forecast proyecta O1 como CL + Fib × (CH anterior − CL). El 38.2 % es el valor inicial. En el gráfico, el CH anterior aparece antes de CL y se une mediante un tramo punteado. El CH procede del archivo de pivotes y el CL propuesto solo se ajusta a la baja con semanas UTC completas verificadas. Los pivotes protegidos conservan su valor. HYPE usa la referencia anterior de 97.98 USDC con fecha semanal pendiente y ONDO usa 2.145 USDT para la semana del 16 de diciembre de 2024 UTC. Al final figura la Composición Final Post-O5.
 - Órdenes etiqueta el escenario semanal con COMPRAR o VENDER en Web y PWA.
@@ -21,6 +21,6 @@ En Seguimiento del portafolio, Precio Spot aparece justo después de Token.
 
 ## Publicar en Render
 
-1. Aplica el parche sobre la versión 4.8.33 en la raíz del repositorio de KairosWeb en la raíz del repositorio conectado a KairosWeb.
+1. Aplica el parche sobre la versión 4.8.33 o 4.8.34 en la raíz del repositorio conectado a KairosWeb.
 2. Publica la versión. Render instala las dependencias desde `requirements.txt`.
-3. Comprueba que `/health` muestra 4.8.34 y que puedes iniciar sesión en `/pwa/`.
+3. Comprueba que `/health` muestra 4.8.35 y que puedes iniciar sesión en `/pwa/`.
