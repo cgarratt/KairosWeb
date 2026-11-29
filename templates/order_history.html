@@ -7,7 +7,7 @@
 <main class="order-history">
   <section class="panel" aria-labelledby="history-title">
     <h2 id="history-title">Historial</h2>
-    <p class="sub">Órdenes confirmadas y ejecutadas. Fechas en hora de Lima.</p>
+    <p class="sub">Fechas en hora de Lima. El importe es bruto para las órdenes ejecutadas y comprometido para las confirmadas.</p>
     <form class="history-filters" method="get" action="{{ url_for('order_history_page') }}">
       <div class="history-field">
         <label for="history-token">Token</label>
@@ -17,28 +17,28 @@
         </select>
       </div>
       <div class="history-field">
-        <label for="history-from">Desde</label>
-        <input id="history-from" type="date" name="desde" value="{{ filters.desde }}">
-      </div>
-      <div class="history-field">
-        <label for="history-to">Hasta</label>
-        <input id="history-to" type="date" name="hasta" value="{{ filters.hasta }}">
+        <label for="history-period">Período</label>
+        <select id="history-period" name="period">
+          {% for value, label in periods.items() %}
+          <option value="{{ value }}"{% if filters.period == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
       </div>
       <button class="btn primary" type="submit">Filtrar</button>
-      {% if filters.token or filters.desde or filters.hasta %}<a class="btn" href="{{ url_for('order_history_page') }}">Limpiar</a>{% endif %}
+      {% if filters.token or filters.period != default_period %}<a class="btn" href="{{ url_for('order_history_page') }}">Limpiar</a>{% endif %}
     </form>
     {% if issue %}
     <p class="sub" role="alert">{{ issue }}</p>
     {% else %}
-      <p class="sub history-results">{{ rows|length }} {{ 'orden' if rows|length == 1 else 'órdenes' }}{% if undated and (filters.desde or filters.hasta) %} · {{ undated }} sin fecha fuera del filtro{% endif %}</p>
+      <p class="sub history-results">{{ rows|length }} {{ 'orden' if rows|length == 1 else 'órdenes' }}{% if undated %} · {{ undated }} sin fecha fuera del filtro{% endif %}</p>
       {% if rows %}
       <div class="history-scroll" tabindex="0" role="region" aria-label="Tabla de órdenes">
         <table data-sort-disabled="true" aria-label="Órdenes confirmadas y ejecutadas">
           <thead>
             <tr>
               <th scope="col">Fecha</th><th scope="col">Token</th><th scope="col">Lado</th>
-              <th scope="col">Estado</th><th scope="col">Unidades</th><th scope="col">Exchange</th>
-              <th scope="col">Tramo</th><th scope="col">ID de orden</th><th scope="col">Registro</th>
+              <th scope="col">Estado</th><th scope="col">Unidades</th><th scope="col">Importe</th><th scope="col">Exchange</th>
+              <th scope="col">Tramo</th><th scope="col">ID de orden</th>
             </tr>
           </thead>
           <tbody>
@@ -52,8 +52,9 @@
                 {% if row.status == 'EJECUTADA' %}<small>{{ 'Conciliada' if row.reconciled else 'Conciliación pendiente' }}</small>{% endif %}
               </td>
               <td data-private="units">{{ row.quantity if row.quantity is number else '—' }}</td>
+              <td data-private="money">{{ '{:,.2f}'.format(row.amount) ~ ' ' ~ row.currency if row.amount is not none and row.currency else '—' }}</td>
               <td>{{ row.venue or '—' }}</td><td>{{ row.stage or '—' }}</td>
-              <td class="history-id">{{ row.id or '—' }}</td><td>{{ row.source }}</td>
+              <td class="history-id">{{ row.id or '—' }}</td>
             </tr>
             {% endfor %}
           </tbody>

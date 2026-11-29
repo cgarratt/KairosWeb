@@ -12,18 +12,18 @@
   {%- else -%}N/D{%- endif -%}
 {%- endmacro %}
 
-{% macro level_table(kind, title, plan, currency, prices_only) %}
+{% macro level_table(kind, title, plan, currency, token, read_only) %}
 <section class="orders-levels">
   <h4>{{ title }}</h4>
   <div class="orders-table-scroll">
-    <table data-sort-disabled="true" role="table" aria-label="{{ title }}">
+    <table data-sort-disabled="true" role="table" aria-label="{{ title }}"{% if read_only and plan.selling %} class="orders-readonly-sale"{% endif %}>
       <thead role="rowgroup">
         <tr role="row">
           <th scope="col" role="columnheader">Nivel</th>
-          <th scope="col" role="columnheader">Objetivo <small>{{ currency }}</small></th>
+          <th scope="col" role="columnheader">Precio objetivo <small>{{ currency }} / {{ token }}</small></th>
           <th scope="col" role="columnheader">Reparto</th>
-          {% if not prices_only %}
-          {% if plan.selling %}<th scope="col" role="columnheader">Unidades</th>{% endif %}
+          {% if plan.selling %}<th scope="col" role="columnheader">{{ 'Unidades a vender' if read_only else 'Unidades' }}</th>{% endif %}
+          {% if not read_only %}
           <th scope="col" role="columnheader">{{ 'Ingreso bruto' if plan.selling else 'Presupuesto' }} <small>{{ currency }}</small></th>
           {% endif %}
         </tr>
@@ -31,11 +31,14 @@
       <tbody role="rowgroup">
       {% for row in plan.rows if row.kind == kind %}
         {% set label = (number(row.percent, 1) ~ '%') if kind == 'retroceso' else number(row.percent / 100, 3) %}
-        <tr role="row"{% if not prices_only %} data-price="{{ row.price if row.price is not none else '' }}"{% endif %}>
+        <tr role="row"{% if not read_only %} data-price="{{ row.price if row.price is not none else '' }}"{% endif %}>
           <th scope="row" role="rowheader">{{ label }}</th>
           <td role="cell">{{ number(row.price, 8, 2) }}</td>
-          {% if prices_only %}
+          {% if read_only %}
           <td role="cell">{{ number(row.weight, 2) ~ '%' if row.weight is not none else '—' }}</td>
+          {% if plan.selling %}
+          <td role="cell"><span data-private="units">{{ number(row.allocation if plan.total_pct == 100 or plan.locked else none) }}</span></td>
+          {% endif %}
           {% else %}
           <td role="cell">
             <div class="orders-share">
@@ -102,8 +105,11 @@
   <section class="panel orders-fibonacci" aria-labelledby="orders-fibonacci-title">
     <header>
       <h3 id="orders-fibonacci-title">{{ 'Venta' if plan.selling else 'Compra' }} · Fibonacci</h3>
-      {% if prices_only %}
-      <p class="sub">{% if plan.locked %}BTC NEVER SELL.{% elif plan.saved %}Reparto guardado en el Master.{% else %}Sin reparto guardado para este token y lado.{% endif %}</p>
+      {% if read_only %}
+      <p class="sub">{% if plan.locked %}BTC NEVER SELL.{% else %}
+        {{ 'Reparto del token guardado en el Master.' if plan.saved else 'Reparto de referencia ' ~ plan.stage ~ ' del Master.' }}
+        {% if plan.selling and plan.base is not none %}Exchange libre <strong data-private="units">{{ number(plan.base, 8, 2) }}</strong> {{ selected }}.{% endif %}
+      {% endif %}</p>
       {% else %}
       <p class="sub">Simulación. {% if plan.locked %}BTC NEVER SELL.{% else %}
         {{ 'Exchange libre' if plan.selling else 'Presupuesto del token' }}
@@ -113,16 +119,16 @@
       {% endif %}
     </header>
     {% if plan.warning %}<p class="sub">{{ plan.warning }}</p>{% endif %}
-    {% if not prices_only and plan.base is none %}<p class="sub">Base de asignación no disponible para este escenario.</p>{% endif %}
-    <div{% if not prices_only and not plan.locked and not error_id %} data-editor
+    {% if (not read_only or plan.selling) and plan.base is none %}<p class="sub">Base de asignación no disponible para este escenario.</p>{% endif %}
+    <div{% if not read_only and not plan.locked and not error_id %} data-editor
       data-base="{{ plan.base if plan.base is not none else '' }}" data-side="{{ 'sell' if plan.selling else 'buy' }}"
       data-token="{{ selected }}" data-snapshot="{{ orders_snapshot }}" data-saved="{{ 'true' if plan.saved else 'false' }}"
       {% if orders_can_save %}data-save-url="{{ url_for('save_order_fibonacci_allocation') }}" data-csrf="{{ orders_csrf }}"{% endif %}{% endif %}>
       <div class="orders-fibo-grid">
-        {% if not plan.selling %}{{ level_table('retroceso', 'Retrocesos', plan, leg.currency, prices_only) }}{% endif %}
-        {{ level_table('extension', 'Extensiones al alza' if plan.selling else 'Extensiones a la baja', plan, leg.currency, prices_only) }}
+        {% if not plan.selling %}{{ level_table('retroceso', 'Retrocesos', plan, leg.currency, selected, read_only) }}{% endif %}
+        {{ level_table('extension', 'Extensiones al alza' if plan.selling else 'Extensiones a la baja', plan, leg.currency, selected, read_only) }}
       </div>
-      {% if not prices_only %}
+      {% if not read_only %}
       <div class="orders-totals">
         <div>
           {% if not plan.locked and not error_id %}

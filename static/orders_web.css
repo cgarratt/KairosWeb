@@ -63,5 +63,8 @@
   .kairos-pwa .orders-fibo-grid { grid-template-columns: minmax(0, 1fr); }
   .kairos-pwa .orders-levels table { table-layout: fixed; width: 100%; }
   .kairos-pwa .orders-levels th:nth-child(2) { width: 44%; }
+  .kairos-pwa .orders-readonly-sale thead th:nth-child(1) { width: 18%; }
+  .kairos-pwa .orders-readonly-sale thead th:nth-child(2) { width: 32%; }
+  .kairos-pwa .orders-readonly-sale thead th:nth-child(3) { width: 20%; }
   .kairos-pwa .orders-levels :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 }
