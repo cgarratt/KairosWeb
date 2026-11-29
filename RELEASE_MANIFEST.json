@@ -1,15 +1,15 @@
 {
   "product": "KairosWeb",
-  "version": "4.8.37",
+  "version": "4.8.38",
   "base": "4.8.33",
   "status": "SOURCE_RELEASE",
   "deployed": false,
   "github_published": false,
   "master_modified": false,
   "schema_version": "5.0.0",
-  "validation": "VALIDACION_RELEASE_v4_8_37.json",
-  "scope": "PWA_AUTOMATIC_SPOT_ON_PORTFOLIO_ENTRY_CUMULATIVE",
-  "web_compatible": "4.8.37",
+  "validation": "VALIDACION_RELEASE_v4_8_38.json",
+  "scope": "WEB_PWA_AUTOMATIC_SPOT_ON_PORTFOLIO_ENTRY_CUMULATIVE",
+  "web_compatible": "4.8.38",
   "gpt_compatible": "1.3.22",
   "release_notes": "README.md"
 }

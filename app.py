@@ -38,7 +38,7 @@ from kairos_sheets_features import (
 )
 
 BASE = Path(__file__).parent
-APP_VERSION = '4.8.37'  # product release; distinct from Sheets schema_version=5.0.0
+APP_VERSION = '4.8.38'  # product release; distinct from Sheets schema_version=5.0.0
 app = Flask(__name__)
 # A dedicated administrator login is required; NEVER fall back to the Basic web password.
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
@@ -681,7 +681,7 @@ def market_cache_status():
             'retry_at_utc':pause.retry_at_utc if pause else None,
             'http_status':pause.http_status if pause else None,
             'last_valid_observed_at':observed, 'cache_age_seconds':age,
-            'cache_state':'SNAPSHOT' if observed else 'EMPTY', 'refresh_policy':'PWA_PORTFOLIO_OR_MANUAL', 'spot_is_live':False}
+            'cache_state':'SNAPSHOT' if observed else 'EMPTY', 'refresh_policy':'PORTFOLIO_OR_MANUAL', 'spot_is_live':False}
 
 
 def _http_status(exc):
@@ -1704,9 +1704,8 @@ def integral_portfolio_page(mobile=False):
     attempt_utc = datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
     stage = 'MARKET_SPOT_MCP'
     try:
-        # Mobile startup shares the manual refresh path, which reuses recent Spot
-        # under the fetch lock and keeps the original provider timestamp.
-        observed, live = load_live_dashboard(force=mobile)
+        # Portfolio entry and manual refresh share the same locked Spot lookup.
+        observed, live = load_live_dashboard(force=True)
         if g.kairos_state['read_only_valuation']:
             return render_template('portfolio_read_only.html', master=APP_VERSION,
                                    valuation=_published_valuation(live, observed))

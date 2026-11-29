@@ -1,0 +1,11 @@
+{
+  "version": "4.8.38",
+  "base": "4.8.33",
+  "status": "PASSED_LOCAL_WITH_FIXTURES",
+  "verified": [
+    "Inicio web autenticado con caché vacía y reutilización posterior en PWA",
+    "Reutilización compartida, expiración, recuperación de caché inválida y respaldo permitido",
+    "Rechazo de cotizaciones inválidas o vencidas, protección de rutas PWA y /health"
+  ],
+  "deployed": false
+}
