@@ -139,7 +139,7 @@
             {% if orders_can_save %}
             <button class="btn primary" type="button" data-save disabled>Guardar en el Master</button>
             {% else %}
-            <a class="btn" href="{{ url_for('admin_login', orders_token=selected) }}">Activar acceso para guardar</a>
+            <a class="btn" href="{{ url_for('admin_login', orders_token=selected, orders_pwa='1' if request.endpoint == 'pwa_orders_page' else none) }}">Activar acceso para guardar</a>
             {% endif %}
           </div>
           <p data-save-status role="status"></p>
