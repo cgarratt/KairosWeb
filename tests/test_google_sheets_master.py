@@ -579,7 +579,7 @@ def test_historical_hype_usdc_fill_reconciles_without_usdt_conversion(manual):
     order[:4] = ["Hyperliquid", order_id, "HYPE", "SELL"]
     fill = raw[gs.SHEETS["fills"]][-1]
     fill[:5] = ["Hyperliquid", order_id, None, "HYPE", "SELL"]
-    fill[7:12] = [0.8, "USDC", fill[6], None, None]
+    fill[7:12] = [0.8, "USDC", fill[6], "", ""]
     fill[15] = f"Hyperliquid|{order_id}|ORDER_AGGREGATE_NO_TRADE_IDS"
     event = dict(event_id="test", kairos_order_id=f"KAIROS-GPT-Hyperliquid-{order_id}",
                  revision=1, venue="Hyperliquid", token="HYPE", lado="SELL",
