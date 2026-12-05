@@ -13,21 +13,28 @@ def parameter_key(token, side):
     return f'ORDERS_FIB_V1_{token}_{side}_PCT'
 
 
+def _allocation_count(side):
+    return len(BUY_RATIOS) + len(BUY_EXTENSION_RATIOS if side == 'BUY' else SELL_RATIOS)
+
+
 def validate_allocation(values, side):
-    count = {'BUY': len(BUY_RATIOS) + len(BUY_EXTENSION_RATIOS), 'SELL': len(SELL_RATIOS)}[side]
-    if not isinstance(values, list) or len(values) != count:
+    if not isinstance(values, list) or len(values) != _allocation_count(side):
         raise OrderAllocationError('El reparto debe incluir todos los niveles Fibonacci.')
-    hundredths = []
-    for value in values:
-        if type(value) not in (int, float) or not 0 <= value <= 100:
-            raise OrderAllocationError('Cada porcentaje debe estar entre 0 y 100.')
-        scaled = Decimal(str(value)) * 100
-        if scaled != scaled.to_integral_value():
-            raise OrderAllocationError('Cada porcentaje admite hasta dos decimales.')
-        hundredths.append(int(scaled))
-    if sum(hundredths) != 10000:
+    if any(type(value) not in (int, float) or not 0 <= value <= 100
+           or value != int(value) for value in values):
+        raise OrderAllocationError('Cada porcentaje debe ser un entero de 0 a 100.')
+    if sum(values) != 100:
         raise OrderAllocationError('Los porcentajes de todos los niveles deben sumar 100 %.')
-    return [value / 100 for value in hundredths]
+    return [int(value) for value in values]
+
+
+def whole_percentages(values):
+    decimals = [Decimal(str(value)) for value in values]
+    whole = [int(value) for value in decimals]
+    remainder = 100 - sum(whole)
+    for index in sorted(range(len(values)), key=lambda i: decimals[i] - whole[i], reverse=True)[:remainder]:
+        whole[index] += 1
+    return whole
 
 
 def published_allocation(parameters, token, side):
@@ -40,4 +47,10 @@ def published_allocation(parameters, token, side):
         values = json.loads(parameter['value'])
     except (KeyError, TypeError, ValueError) as exc:
         raise OrderAllocationError('El reparto guardado del token tiene un formato inválido.') from exc
-    return validate_allocation(values, side)
+    if isinstance(values, list) and side == 'SELL' and len(values) == len(SELL_RATIOS):
+        values = [0] * len(BUY_RATIOS) + values
+    if (not isinstance(values, list) or len(values) != _allocation_count(side)
+            or any(type(value) not in (int, float) or not 0 <= value <= 100 for value in values)
+            or sum(Decimal(str(value)) for value in values) != 100):
+        raise OrderAllocationError('El reparto guardado del token tiene un formato inválido.')
+    return values
