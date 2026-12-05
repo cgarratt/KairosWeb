@@ -28,16 +28,17 @@
 
   <details class="balancer-custody-details">
     <summary>Ver distribución por token</summary>
-    <p>Los porcentajes corresponden a cada token. La distribución posterior simula solo las transferencias de custodia.</p>
+    <p>Las unidades actuales corresponden al inventario publicado. Los porcentajes corresponden a cada token. La distribución posterior simula solo las transferencias de custodia.</p>
     <div class="balancer-card">
       <table data-sort-disabled="true" aria-label="Distribución actual, meta y posterior por custodia">
-        <thead><tr><th scope="col">Token</th><th scope="col">Custodia</th><th scope="col" class="balancer-num">Actual</th><th scope="col" class="balancer-num">Meta</th><th scope="col" class="balancer-num">Posterior</th></tr></thead>
+        <thead><tr><th scope="col">Token</th><th scope="col">Custodia</th><th scope="col" class="balancer-num">Unidades actuales</th><th scope="col" class="balancer-num">Actual</th><th scope="col" class="balancer-num">Meta</th><th scope="col" class="balancer-num">Posterior</th></tr></thead>
         {% for row in custody.rows %}
         <tbody>
           {% for key, label in [('hodl', 'HODL'), ('core', 'Core'), ('exchange', 'Exchange')] %}
           <tr>
             {% if loop.first %}<th scope="rowgroup" rowspan="3">{{ row.token }} <small>{{ row.tier }}</small></th>{% endif %}
             <th scope="row">{{ label }}</th>
+            <td class="balancer-num" data-private="units">{{ row.current[key] }}</td>
             <td class="balancer-num">{{ '%.2f' | format(row.current_pct[key]) }}%</td>
             <td class="balancer-num">{{ '%.2f' | format(row.policy_pct[key]) }}%</td>
             <td class="balancer-num">{{ '%.2f' | format(row.feasible_pct[key]) }}%</td>
