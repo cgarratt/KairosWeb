@@ -125,7 +125,26 @@
       data-token="{{ selected }}" data-snapshot="{{ orders_snapshot }}" data-saved="{{ 'true' if plan.saved else 'false' }}"
       {% if orders_can_save %}data-save-url="{{ url_for('save_order_fibonacci_allocation') }}" data-csrf="{{ orders_csrf }}"{% endif %}{% endif %}>
       <div class="orders-fibo-grid">
-        {% if not plan.selling %}{{ level_table('retroceso', 'Retrocesos', plan, leg.currency, selected, read_only) }}{% endif %}
+        {% if plan.selling %}
+        <section class="orders-levels">
+          <h4>Retrocesos · referencia</h4>
+          <div class="orders-table-scroll">
+            <table data-sort-disabled="true" aria-label="Retrocesos Fibonacci de referencia">
+              <thead><tr>
+                <th scope="col">Nivel</th>
+                <th scope="col">Precio de referencia <small>{{ leg.currency }} / {{ selected }}</small></th>
+              </tr></thead>
+              <tbody>
+              {% for row in leg.levels %}
+                <tr><th scope="row">{{ number(row.percent, 1) }}%</th><td>{{ number(row.price, 8, 2) }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {% else %}
+        {{ level_table('retroceso', 'Retrocesos', plan, leg.currency, selected, read_only) }}
+        {% endif %}
         {{ level_table('extension', 'Extensiones al alza' if plan.selling else 'Extensiones a la baja', plan, leg.currency, selected, read_only) }}
       </div>
       {% if not read_only %}
