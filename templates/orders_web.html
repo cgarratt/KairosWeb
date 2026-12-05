@@ -44,8 +44,8 @@
             <div class="orders-share">
               <span>{{ number(row.weight, 2) }}{% if row.weight is not none %}%{% endif %}</span>
               {% if not plan.locked and not error_id %}
-              <input hidden disabled data-pct type="number" min="0" max="100" step="0.01" inputmode="decimal"
-                     value="{{ '%.2f'|format(row.weight) if row.weight is not none else '' }}" aria-label="Reparto de {{ kind }} {{ label }}">
+              <input hidden disabled data-pct type="text" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3"
+                     value="{{ row.weight|int if row.weight is not none else '' }}" aria-label="Reparto de {{ kind }} {{ label }}">
               {% endif %}
             </div>
           </td>
@@ -125,26 +125,7 @@
       data-token="{{ selected }}" data-snapshot="{{ orders_snapshot }}" data-saved="{{ 'true' if plan.saved else 'false' }}"
       {% if orders_can_save %}data-save-url="{{ url_for('save_order_fibonacci_allocation') }}" data-csrf="{{ orders_csrf }}"{% endif %}{% endif %}>
       <div class="orders-fibo-grid">
-        {% if plan.selling %}
-        <section class="orders-levels">
-          <h4>Retrocesos · referencia</h4>
-          <div class="orders-table-scroll">
-            <table data-sort-disabled="true" aria-label="Retrocesos Fibonacci de referencia">
-              <thead><tr>
-                <th scope="col">Nivel</th>
-                <th scope="col">Precio de referencia <small>{{ leg.currency }} / {{ selected }}</small></th>
-              </tr></thead>
-              <tbody>
-              {% for row in leg.levels %}
-                <tr><th scope="row">{{ number(row.percent, 1) }}%</th><td>{{ number(row.price, 8, 2) }}</td></tr>
-              {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        {% else %}
         {{ level_table('retroceso', 'Retrocesos', plan, leg.currency, selected, read_only) }}
-        {% endif %}
         {{ level_table('extension', 'Extensiones al alza' if plan.selling else 'Extensiones a la baja', plan, leg.currency, selected, read_only) }}
       </div>
       {% if not read_only %}
@@ -170,7 +151,7 @@
         </div>
       </div>
       {% if not plan.locked and not error_id %}
-      <script defer src="{{ url_for('static', filename='pwa/fibonacci-allocation.js', v=master) }}"></script>
+      <script defer src="{{ url_for('static', filename='pwa/fibonacci-allocation.js', v=master ~ '-integers') }}"></script>
       {% endif %}
       {% endif %}
     </div>
