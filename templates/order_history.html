@@ -11,11 +11,11 @@
 {% block content %}
 {% set logos={'BTC':'bitcoin-btc','ETH':'ethereum-eth','SOL':'solana-sol','LINK':'chainlink-link','HYPE':'hyperliquid-hype','HBAR':'hedera-hbar','SUI':'sui-sui','ONDO':'ondo-finance-ondo','PUMP':'pump-fun-pump','PLUME':'plume-plume','PEPE':'pepe-pepe','VIRTUAL':'virtual-protocol-virtual','USDT':'tether-usdt'} %}
 {% set glyphs={'BTC':'₿','ETH':'Ξ','SOL':'≋','LINK':'⬡','HYPE':'H','HBAR':'ℏ','SUI':'◈','ONDO':'◎','PUMP':'↗','PLUME':'✦','PEPE':'🐸','VIRTUAL':'V','USDT':'₮'} %}
-<main class="order-history">
+<main class="order-history{% if request.endpoint == 'pwa_order_history_page' %} pwa-content{% endif %}">
   <section class="panel" aria-labelledby="history-title">
     <h2 id="history-title">Historial</h2>
     <p class="sub">Fechas en hora de Lima. El importe es bruto para las órdenes ejecutadas y comprometido para las confirmadas.</p>
-    <form class="history-filters" method="get" action="{{ url_for('order_history_page') }}">
+    <form class="history-filters" method="get" action="{{ request.path }}">
       <div class="history-field">
         <label for="history-token">Token</label>
         <select id="history-token" name="token">
@@ -32,7 +32,7 @@
         </select>
       </div>
       <button class="btn primary" type="submit">Filtrar</button>
-      {% if filters.token or filters.period != default_period %}<a class="btn" href="{{ url_for('order_history_page') }}">Limpiar</a>{% endif %}
+      {% if filters.token or filters.period != default_period %}<a class="btn" href="{{ request.path }}">Limpiar</a>{% endif %}
     </form>
     {% if issue %}
     <p class="sub" role="alert">{{ issue }}</p>

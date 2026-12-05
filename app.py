@@ -1942,7 +1942,7 @@ def legacy_trade_page():
     return redirect(url_for('orders_inbox_page', **({'token': token} if token is not None else {})))
 
 
-@app.get('/pwa/ordenes')
+@app.get('/pwa/ordenes', endpoint='pwa_orders_page')
 @app.route('/mode/ordenes')
 def orders_inbox_page():
     """Separate market/snapshot gate from independent balance and weekly sources.
@@ -1960,14 +1960,6 @@ def orders_inbox_page():
         active_tokens = {row['token'] for row in d['rows']}
         selected = requested_token if requested_token in active_tokens else 'BTC'
         selected_row = next((row for row in d['rows'] if row['token'] == selected), None)
-        if read_only:
-            stage = 'Tramo semanal'
-            leg = _pwa_weekly_simulation(selected, selected_row['price'], observed) if selected_row else None
-            return render_template('orders_web.html', master=APP_VERSION, tokens=sorted(active_tokens),
-                                   selected=selected, selected_row=selected_row, leg=leg,
-                                   plan=_pwa_fibonacci_plan(leg, selected, g.kairos_state),
-                                   read_only=True)
-
         from orders_workflow import registered_orders
 
         try:
@@ -2033,6 +2025,7 @@ def orders_inbox_page():
                                issue='No se pudo actualizar ' + stage + '.'), 503
 
 
+@app.get('/pwa/historial', endpoint='pwa_order_history_page')
 @app.get('/mode/historial')
 def order_history_page():
     from order_history import (
@@ -2313,7 +2306,8 @@ def admin_login():
         selected_tab = ''
     orders_token = request.args.get('orders_token', '').upper()
     orders_token = orders_token if orders_token.isascii() and orders_token.isalnum() and len(orders_token) <= 12 else ''
-    destination = (url_for('orders_inbox_page', token=orders_token) if orders_token
+    orders_endpoint = 'pwa_orders_page' if request.args.get('orders_pwa') == '1' else 'orders_inbox_page'
+    destination = (url_for(orders_endpoint, token=orders_token) if orders_token
                    else _settings_destination(selected_tab))
     if request.method == 'GET' and _admin_authorized():
         return redirect(destination)
