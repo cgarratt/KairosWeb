@@ -37,7 +37,9 @@
 <div class="fc-field">
   <label for="{{ id }}">{{ label }}</label>
   <select id="{{ id }}"{% if id == 'o1-choice' %} disabled aria-describedby="o1-status"{% endif %}>
-  {% set ratios = [('0.382','38.2'),('0.5','50'),('0.618','61.8'),('0.786','78.6'),('1','100'),('1.272','127.2'),('1.618','161.8'),('2.618','261.8'),('3.618','361.8')] if id == 'o1-choice' else [('1.272','127.2'),('1.618','161.8'),('2','200'),('2.618','261.8')] %}
+  {% set base_ratios = [('0.382','38.2'),('0.5','50'),('0.618','61.8'),('0.786','78.6'),('1','100')] %}
+  {% set extensions = [('1.272','127.2'),('1.618','161.8'),('2.618','261.8'),('3.618','361.8')] if id == 'o1-choice' else [('1.272','127.2'),('1.618','161.8'),('2','200'),('2.618','261.8')] %}
+  {% set ratios = base_ratios + extensions %}
   {% for ratio, caption in ratios %}
     <option value="{{ ratio }}"{% if ratio == selected %} selected{% endif %}>Fib {{ caption }}%</option>
   {% endfor %}
