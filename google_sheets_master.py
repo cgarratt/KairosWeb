@@ -421,7 +421,7 @@ def parse_master(raw, *, valuation_only=False):
                 if gross<=0 or _number(quote_amount, f'fills row {rownum} gross quote')<=0 or net>gross or net<=0:
                     raise SheetDataError(f'fills: inconsistent gross/net units at row {rownum}')
                 for i in (7,11):
-                    if _cell(r,i) is not None:_number(_cell(r,i),f'fills row {rownum} fee')
+                    if _cell(r,i) not in (None, ''):_number(_cell(r,i),f'fills row {rownum} fee')
                 raw_time=_cell(r,5)
                 if raw_time not in (None,''):
                     try:
