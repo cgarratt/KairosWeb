@@ -2,8 +2,15 @@
 {% block title %}Kairos · Historial{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='order_history.css', v=master) }}">
+<style>
+  .history-token { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+  .history-token-icon { position: relative; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; flex: none; border-radius: 50%; overflow: hidden; background: var(--panel, #23364c); }
+  .history-token-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+</style>
 {% endblock %}
 {% block content %}
+{% set logos={'BTC':'bitcoin-btc','ETH':'ethereum-eth','SOL':'solana-sol','LINK':'chainlink-link','HYPE':'hyperliquid-hype','HBAR':'hedera-hbar','SUI':'sui-sui','ONDO':'ondo-finance-ondo','PUMP':'pump-fun-pump','PLUME':'plume-plume','PEPE':'pepe-pepe','VIRTUAL':'virtual-protocol-virtual','USDT':'tether-usdt'} %}
+{% set glyphs={'BTC':'₿','ETH':'Ξ','SOL':'≋','LINK':'⬡','HYPE':'H','HBAR':'ℏ','SUI':'◈','ONDO':'◎','PUMP':'↗','PLUME':'✦','PEPE':'🐸','VIRTUAL':'V','USDT':'₮'} %}
 <main class="order-history">
   <section class="panel" aria-labelledby="history-title">
     <h2 id="history-title">Historial</h2>
@@ -45,7 +52,10 @@
             {% for row in rows %}
             <tr>
               <td>{% if row.date %}<time datetime="{{ row.date.isoformat() }}">{{ row.date.strftime('%d/%m/%Y %H:%M') }}</time><small>{{ row.date_label }}</small>{% else %}Sin fecha{% endif %}</td>
-              <th scope="row">{{ row.token }}</th>
+              <th scope="row"><span class="history-token">
+                <span class="history-token-icon" aria-hidden="true">{{ glyphs.get(row.token, row.token[:1]) }}{% if row.token in logos %}<img loading="lazy" src="https://cryptologos.cc/logos/{{ logos[row.token] }}-logo.png" alt="" onerror="this.remove()">{% endif %}</span>
+                <span>{{ row.token }}</span>
+              </span></th>
               <td>{{ 'Compra' if row.side == 'BUY' else 'Venta' if row.side == 'SELL' else '—' }}</td>
               <td>
                 <span class="badge {{ 'ok' if row.status == 'EJECUTADA' else '' }}">{{ 'Ejecutada' if row.status == 'EJECUTADA' else 'Confirmada' }}</span>
