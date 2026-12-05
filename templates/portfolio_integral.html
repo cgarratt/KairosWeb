@@ -141,7 +141,7 @@
 {% macro coin_tag(symbol) -%}
 {% set logos={'BTC':'bitcoin-btc','ETH':'ethereum-eth','SOL':'solana-sol','LINK':'chainlink-link','HYPE':'hyperliquid-hype','HBAR':'hedera-hbar','SUI':'sui-sui','ONDO':'ondo-finance-ondo','PUMP':'pump-fun-pump','PLUME':'plume-plume','PEPE':'pepe-pepe','VIRTUAL':'virtual-protocol-virtual','USDT':'tether-usdt'} %}
 {% set glyphs={'BTC':'₿','ETH':'Ξ','SOL':'≋','LINK':'⬡','HYPE':'H','HBAR':'ℏ','SUI':'◈','ONDO':'◎','PUMP':'↗','PLUME':'✦','PEPE':'🐸','VIRTUAL':'V','USDT':'₮'} %}
-<span class="port-coin" data-token="{{ symbol }}"><span class="port-coin-logo" aria-hidden="true"><span class="port-coin-glyph">{{ glyphs.get(symbol,symbol[:1]) }}</span>{% if symbol in logos %}<img loading="lazy" src="https://cryptologos.cc/logos/{{ logos[symbol] }}-logo.png" alt="" onerror="this.remove()">{% endif %}</span><span class="port-coin-name">{{ symbol }}</span></span>
+<span class="port-coin" data-token="{{ symbol }}"><span class="port-coin-logo" aria-hidden="true"><span class="port-coin-glyph">{{ glyphs.get(symbol,symbol[:1]) }}</span>{% if symbol in logos %}<img loading="lazy" src="/static/token-logos/{{ logos[symbol] }}-logo.png" alt="" onerror="this.remove()">{% endif %}</span><span class="port-coin-name">{{ symbol }}</span></span>
 {%- endmacro %}
 <div class="port-page">
 {% if spot_source == "Binance Spot" %}<div data-report-notice class="port-diagnostic" role="status"><strong>Respaldo activo · Binance Spot</strong><p>Valoración con precios de Binance como respaldo de KuCoin. Los históricos conservan su propia fuente. La fuente histórica de pivotes y BSI permanece separada.</p></div>{% endif %}

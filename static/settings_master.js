@@ -69,7 +69,7 @@
       const fallback=el('span','coin-fallback',key==='PUMPFUN'?'PU':key.slice(0,2));
       const img=el('img');
       img.loading='lazy';img.decoding='async';img.alt='';
-      img.src='https://cryptologos.cc/logos/'+logo+'-logo.png';
+      img.src='/static/token-logos/'+logo+'-logo.png';
       img.addEventListener('error',()=>{img.remove();icon.classList.add('missing');});
       icon.append(fallback,img);wrap.append(icon);
     }

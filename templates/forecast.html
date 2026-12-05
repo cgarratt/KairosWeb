@@ -96,7 +96,7 @@ const saleLevels={o3:Fibo.SELL_LEVELS,o5:Fibo.SELL_LEVELS};
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const symbols={BTC:'bitcoin-btc',ETH:'ethereum-eth',SOL:'solana-sol',LINK:'chainlink-link',HYPE:'hyperliquid-hype',HBAR:'hedera-hbar',SUI:'sui-sui',ONDO:'ondo-finance-ondo',PUMP:'pump-fun-pump',PLUME:'plume-plume',PEPE:'pepe-pepe',VIRTUAL:'virtual-protocol-virtual'};
-function logo(t){return `<span class="coin-tag"><span class="coin-icon"><img loading="lazy" alt="" src="https://cryptologos.cc/logos/${symbols[t]||''}-logo.png" onerror="this.style.display='none'"><span class="coin-fallback">${t.slice(0,2)}</span></span><b>${t}</b></span>`}
+function logo(t){return `<span class="coin-tag"><span class="coin-icon"><img loading="lazy" alt="" src="/static/token-logos/${symbols[t]||''}-logo.png" onerror="this.style.display='none'"><span class="coin-fallback">${t.slice(0,2)}</span></span><b>${t}</b></span>`}
 function price(n){if(!Number.isFinite(n)||n<=0)return 'N/D';if(n<.00001)return '$<0.00001';return '$'+new Intl.NumberFormat('en-US',{maximumFractionDigits:5}).format(n)}
 const btcShareO3=Number(fc.official_o3_split),btcShareO5=Number(fc.official_o5_split);
 function stageWeights(stage){return Fibo.shares(weights[stage]);}

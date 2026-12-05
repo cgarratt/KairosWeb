@@ -146,6 +146,7 @@
   </style>
   <link rel="stylesheet" href="{{ url_for('static',filename='alerts_settings.css') }}?v={{ master }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}?v={{ master }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='token_logos.css') }}?v=1">
   <style>.navigation-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.navigation-row .global-nav{min-width:0;max-width:100%;margin-bottom:0}.spot-refresh-btn{white-space:nowrap;cursor:pointer}.spot-refresh-btn:disabled{opacity:.65;cursor:wait}.spot-observed{font-size:0.75rem;color:var(--muted);text-align:right;white-space:nowrap}.right-tools{flex-wrap:wrap}@media(max-width:680px){.navigation-row{gap:4px}.navigation-row .global-nav{width:100%}}</style>
   <link rel="stylesheet" href="{{ url_for('static',filename='pwa/navigation.css', v=master) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='report_notices.css', v=master) }}">
@@ -227,5 +228,6 @@
   <script defer src="{{ url_for('static', filename='theme.js') }}"></script>
   <script defer src="{{ url_for('static', filename='tooltips.js') }}?v={{ master }}"></script>
   <script defer src="{{ url_for('static', filename='privacy.js') }}?v={{ master }}"></script>
+  <script defer src="{{ url_for('static', filename='token_logos.js') }}?v=1"></script>
 </body>
 </html>
