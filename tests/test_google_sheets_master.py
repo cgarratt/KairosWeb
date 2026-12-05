@@ -567,3 +567,34 @@ def test_cancelled_without_user_attestation_rejected():
         None,None,'Screenshot', 'UNKNOWN'])
     with pytest.raises(gs.SheetDataError,match='cancelled entry lacks attestation'):
         gs.parse_master(raw)
+
+
+@pytest.mark.parametrize("manual", [False, True])
+def test_historical_hype_usdc_fill_reconciles_without_usdt_conversion(manual):
+    from orders_workflow import HEADERS
+
+    raw = _aggregate_evidence_master()
+    order_id = "MANUAL-HYPERLIQUID-test" if manual else "test-exchange-id"
+    order = raw[gs.SHEETS["orders"]][-1]
+    order[:4] = ["Hyperliquid", order_id, "HYPE", "SELL"]
+    fill = raw[gs.SHEETS["fills"]][-1]
+    fill[:5] = ["Hyperliquid", order_id, None, "HYPE", "SELL"]
+    fill[7:12] = [0.8, "USDC", fill[6], None, None]
+    fill[15] = f"Hyperliquid|{order_id}|ORDER_AGGREGATE_NO_TRADE_IDS"
+    event = dict(event_id="test", kairos_order_id=f"KAIROS-GPT-Hyperliquid-{order_id}",
+                 revision=1, venue="Hyperliquid", token="HYPE", lado="SELL",
+                 exchange_order_id=None if manual else order_id, estado="EJECUTADA",
+                 conciliacion="CONCILIADA_EN_05", moneda_cotizada="USDC",
+                 unidades_ejecutadas=fill[6], importe_ejecutado=900, comision_cotizada=0.8)
+    raw[gs.WORKFLOW_RANGE] = [list(HEADERS), [event.get(key) for key in HEADERS]]
+    snapshot = gs.parse_master(raw)["snapshot"]
+    assert snapshot["physical_total_USDT"] == 50
+    assert snapshot["holdings_total"]["HYPE"] == 1
+
+    fill[10] = 900
+    with pytest.raises(gs.SheetDataError, match="conflicting USDC evidence"):
+        gs.parse_master(raw)
+    fill[10] = None
+    raw[gs.WORKFLOW_RANGE].pop()
+    with pytest.raises(gs.SheetDataError, match="gross quote"):
+        gs.parse_master(raw)
