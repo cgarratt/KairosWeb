@@ -65,8 +65,8 @@
 <th scope="row">{{ label }}</th><td>{{ number(row.price) }}</td>
 <td><span>{{ number(row.weight,2) }}{% if row.weight is not none %} %{% endif %}</span>
 {% if not plan.locked and row.weight is not none and row.price is not none %}
-<input hidden disabled data-pct class="pwa-fibo-percent" type="number" min="0" max="100" step="0.01"
-value="{{ '%.2f'|format(row.weight) }}" aria-label="Porcentaje de {{ row.kind }} {{ label }}">
+<input hidden disabled data-pct class="pwa-fibo-percent" type="text" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3"
+value="{{ row.weight|int }}" aria-label="Porcentaje de {{ row.kind }} {{ label }}">
 {% endif %}</td>
 {% if plan.selling %}<td data-qty data-private="units">{{ number(row.allocation if plan.total_pct == 100 or plan.locked else none) }}</td>{% endif %}
 <td data-value data-private="money">{{ number(row.value if plan.total_pct == 100 or plan.locked else none,2) }}</td>
@@ -81,7 +81,7 @@ value="{{ '%.2f'|format(row.weight) }}" aria-label="Porcentaje de {{ row.kind }}
 <button class="btn" type="button" data-reset>Restaurar MASTER</button>
 </div>
 <p data-status aria-live="polite">Total de la columna: {{ number(plan.total_pct,2) }} %.</p>
-<script defer src="{{ url_for('static', filename='pwa/fibonacci-allocation.js', v=master) }}"></script>
+<script defer src="{{ url_for('static', filename='pwa/fibonacci-allocation.js', v=master ~ '-integers') }}"></script>
 {% endif %}
 </div>
 {% elif leg.issue %}<p>{{ leg.issue }}</p>{% endif %}
