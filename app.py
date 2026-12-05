@@ -31,7 +31,7 @@ from portfolio_unrealized import summarize_unrealized, portfolio_allocation, cat
 from venue_allocation import cash_from_snapshot, TOKEN_VENUES
 from liquidity_reserves import budgets_from_master
 from orders_inbox import drift_tone, tradingbot_tokens
-from orders_fibo_allocation import OrderAllocationError, published_allocation
+from orders_fibo_allocation import OrderAllocationError, published_allocation, whole_percentages
 from kairos_sheets_features import (
     unread_alerts, mark_alert_read, mark_all_alerts_read, settings_data, prepare_changes,
     save_changes, homologate_current_snapshot, homologation_readiness, HomologationWorkflowError, SettingsError, _remote_data as _unused_remote_marker
@@ -1862,7 +1862,7 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
     if not leg or not leg.get('levels'):
         return None
     selling = leg['end']['price'] < leg['start']['price']
-    groups = [('extension', leg['extensions'])] if selling else [
+    groups = [
         ('retroceso', leg['levels']), ('extension', leg['extensions'])]
     from forecast_fibo_policy import ForecastAllocationError
 
@@ -1900,12 +1900,18 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
                            and item.get('display_status') == 'PROPUESTA')
 
     if saved is not None:
-        weights = saved
+        weights = whole_percentages(saved)
+        if weights != saved:
+            warning = 'Reparto histórico ajustado a enteros para esta simulación.'
     else:
         try:
             weights = (defaults_from_master(parameters, (stage,), require_published=True)[stage]
                        if not locked else [0.] * 4)
-            weights = [weights[index] if index < len(weights) and row['price'] is not None else 0.
+            if not locked:
+                weights = whole_percentages(weights)
+            if selling:
+                weights = [0] * len(leg['levels']) + weights
+            weights = [weights[index] if index < len(weights) and row['price'] is not None else 0
                        for index, row in enumerate(rows)]
         except ForecastAllocationError as exc:
             weights = [None] * len(rows)
@@ -1924,7 +1930,7 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
 
     total_pct = round(sum(weights), 2) if all(weight is not None for weight in weights) else None
     return {'selling': selling, 'locked': locked, 'base': base, 'stage': stage.upper(),
-            'saved': saved is not None, 'warning': warning, 'rows': rows, 'total_pct': total_pct,
+            'saved': saved is not None and weights == saved, 'warning': warning, 'rows': rows, 'total_pct': total_pct,
             'total_value': sum(row['value'] or 0. for row in rows)
             if total_pct is not None and base is not None and not has_unpriced_allocation else None}
 
