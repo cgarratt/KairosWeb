@@ -289,6 +289,30 @@ def parse_master(raw, *, valuation_only=False):
     _fill_forms_by_order={};historical_orders=0;historical_fills=0;pending_ledger=[]
     unreconciled_fills = []
     verified_fill_orders = set()
+    from orders_workflow import events_from_rows, latest_orders, WorkflowError
+    try:
+        active = latest_orders(events_from_rows(blocks['order_workflow']))
+    except WorkflowError as exc:
+        raise SheetDataError(f'26_ORDENES_GESTION: {exc.code}') from exc
+    foreign_executions = {}
+    for entry in active:
+        if (entry['venue'], entry['token'], entry['moneda_cotizada'],
+                entry['estado'], entry['conciliacion']) != (
+                'Hyperliquid', 'HYPE', 'USDC', 'EJECUTADA', 'CONCILIADA_EN_05'):
+            continue
+        identity = entry.get('exchange_order_id')
+        prefix = 'KAIROS-GPT-Hyperliquid-'
+        local_id = entry['kairos_order_id']
+        if not identity and local_id.startswith(prefix + 'MANUAL-HYPERLIQUID-'):
+            identity = local_id[len(prefix):]
+        if not identity:
+            continue
+        key = (entry['venue'], str(identity))
+        if key in foreign_executions:
+            raise SheetDataError('fills: conflicting USDC workflow identity')
+        foreign_executions[key] = entry
+    verified_foreign_events = set()
+
     for section in ('orders','fills'):
         for rownum,r in enumerate(blocks[section][1:],start=5):
             if not any(v not in (None,'') for v in r):continue
@@ -383,8 +407,18 @@ def parse_master(raw, *, valuation_only=False):
                     raise SheetDataError(f'fills: operational or unverified entry at row {rownum}; reconcile before use')
                 gross=_number(_cell(r,6),f'fills row {rownum} gross qty')
                 net=_number(_cell(r,9),f'fills row {rownum} net qty')
-                gross_usdt=_number(_cell(r,10),f'fills row {rownum} gross USDT')
-                if gross<=0 or gross_usdt<=0 or net>gross or net<=0:
+                foreign = foreign_executions.get((venue, order_id))
+                quote_amount = _cell(r,10)
+                if foreign is not None:
+                    if (quote_amount not in (None, '') or not aggregate or not closed_link
+                            or foreign['lado'] != side or _cell(r,8) != 'USDC'
+                            or not _almost(_number(foreign['unidades_ejecutadas'], 'USDC execution quantity'), gross)
+                            or not _almost(_number(foreign['comision_cotizada'], 'USDC execution fee'),
+                                           _number(_cell(r,7), 'USDC fill fee'))):
+                        raise SheetDataError(f'fills: conflicting USDC evidence at row {rownum}')
+                    quote_amount = foreign['importe_ejecutado']
+                    verified_foreign_events.add(foreign['kairos_order_id'])
+                if gross<=0 or _number(quote_amount, f'fills row {rownum} gross quote')<=0 or net>gross or net<=0:
                     raise SheetDataError(f'fills: inconsistent gross/net units at row {rownum}')
                 for i in (7,11):
                     if _cell(r,i) is not None:_number(_cell(r,i),f'fills row {rownum} fee')
@@ -418,7 +452,6 @@ def parse_master(raw, *, valuation_only=False):
     # Confirmed manual orders are tracked separately in 26_ORDENES_GESTION.
     # Never credit a stated execution to physical custody or balances until
     # 05_ORDENES/06_FILLS and the next published snapshot are reconciled.
-    from orders_workflow import events_from_rows, latest_orders, WorkflowError
     reservations={};reserved_buy_usdt=0.;workflow_pending=[];foreign_quote_pending=False
     reserved_buy_by_venue={};pending_foreign_quotes=[]
     for venue,token,side,qty,budget,key in pending_ledger:
@@ -436,10 +469,10 @@ def parse_master(raw, *, valuation_only=False):
     if declared_open!=len(pending_ledger):
         raise SheetDataError(f'orders: reconcile declared open count {declared_open} differs from {len(pending_ledger)} verified')
     try:
-        active=latest_orders(events_from_rows(blocks['order_workflow']))
         for entry in active:
             if entry['estado'] not in ('CONFIRMADA','PARCIAL','EJECUTADA'):continue
-            if (entry['venue'],str(entry['exchange_order_id'])) in verified_fill_orders:
+            if (entry['kairos_order_id'] in verified_foreign_events
+                    or (entry['venue'],str(entry['exchange_order_id'])) in verified_fill_orders):
                 continue  # only actual filled evidence in canonical 05 AND 06 releases funds
             token=str(entry['token']);side=str(entry['lado'])
             qty=_number(entry['unidades_previstas'],'workflow qty')
