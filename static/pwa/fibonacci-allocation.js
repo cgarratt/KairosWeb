@@ -3,16 +3,12 @@
   const money = new Intl.NumberFormat('es-PE', {minimumFractionDigits:2, maximumFractionDigits:2});
   const units = new Intl.NumberFormat('es-PE', {minimumFractionDigits:0, maximumFractionDigits:8});
   function percentageSum(fields) {
-    let hundredths=0;
+    let total = 0;
     for (const field of fields) {
-      const n=field.valueAsNumber;
-      if (!field.validity.valid || !Number.isFinite(n) || n<0 || n>100) return null;
-      const scaled=n*100;
-      const rounded=Math.round(scaled);
-      if (Math.abs(scaled-rounded)>1e-7) return null;
-      hundredths+=rounded;
+      if (!/^[0-9]{1,3}$/.test(field.value) || Number(field.value) > 100) return null;
+      total += Number(field.value);
     }
-    return hundredths;
+    return total;
   }
   function amountFor(base, percent, price, selling) {
     const allocation=base*percent/100;
@@ -30,15 +26,15 @@
 
     function validate() {
       const sum=percentageSum(fields);
-      apply.disabled=sum!==10000 || saving;
+      apply.disabled=sum!==100 || saving;
       if (save) {
         const unchanged=panel.dataset.saved==='true' &&
-          fields.every(field=>field.valueAsNumber===Number(field.defaultValue));
+          fields.every(field=>Number(field.value)===Number(field.defaultValue));
         save.disabled=apply.disabled || unchanged;
       }
       status.dataset.invalid=String(apply.disabled);
-      status.textContent=sum===null?'Completa cada porcentaje con un valor de 0 a 100 (hasta dos decimales).':
-        'Total de la columna: '+units.format(sum/100)+' %.'+(apply.disabled?' Debe sumar 100 % para aplicar.':' Listo para aplicar.');
+      status.textContent=sum===null?'Completa cada porcentaje con un número entero de 0 a 100.':
+        'Total de la columna: '+units.format(sum)+' %.'+(apply.disabled?' Debe sumar 100 % para aplicar.':' Listo para aplicar.');
       return !apply.disabled;
     }
     function updateAmounts() {
@@ -50,8 +46,8 @@
       let hasUnpricedAllocation=false;
       for (const field of fields) {
         const row=field.closest('tr');
-        const unpriced=row.dataset.price==='' && field.valueAsNumber>0;
-        const amounts=amountFor(base, field.valueAsNumber, Number(row.dataset.price), selling);
+        const unpriced=row.dataset.price==='' && Number(field.value)>0;
+        const amounts=amountFor(base, Number(field.value), Number(row.dataset.price), selling);
         if (selling) row.querySelector('[data-qty]').textContent=unpriced?'N/D':units.format(amounts.allocation);
         row.querySelector('[data-value]').textContent=unpriced?'N/D':money.format(amounts.value);
         if (unpriced) hasUnpricedAllocation=true;
@@ -65,18 +61,33 @@
       field.hidden=false;
       field.disabled=false;
       field.previousElementSibling.hidden=true;
-      field.addEventListener('input',validate);
+      field.addEventListener('beforeinput', event => {
+        if (event.data && /[^0-9]/.test(event.data)) event.preventDefault();
+      });
+      field.addEventListener('paste', event => {
+        if (!/^[0-9]{1,3}$/.test(event.clipboardData.getData('text'))) event.preventDefault();
+      });
+      field.addEventListener('input', () => {
+        if (!/^[0-9]*$/.test(field.value)) {
+          field.value = field.dataset.lastDigits ?? field.defaultValue;
+        }
+        field.dataset.lastDigits = field.value;
+        validate();
+      });
     }
     panel.querySelector('[data-controls]').hidden=false;
     apply.addEventListener('click',()=>{if(validate())updateAmounts();});
     panel.querySelector('[data-reset]').addEventListener('click',()=>{
-      for(const field of fields)field.value=field.defaultValue;
-      saveStatus.textContent='';
+      for (const field of fields) {
+        field.value = field.defaultValue;
+        field.dataset.lastDigits = field.value;
+      }
+      if (saveStatus) saveStatus.textContent='';
       if(validate())updateAmounts();
     });
     if (save) save.addEventListener('click', async () => {
       if (!validate() || save.disabled) return;
-      const percentages=fields.map(field=>field.valueAsNumber);
+      const percentages=fields.map(field=>Number(field.value));
       const reset=panel.querySelector('[data-reset]');
       saving=true;
       reset.disabled=true;
@@ -98,7 +109,7 @@
         } else {
           panel.dataset.snapshot=result.snapshot_id;
           panel.dataset.saved='true';
-          fields.forEach((field,index)=>{field.defaultValue=percentages[index].toFixed(2);});
+          fields.forEach((field,index)=>{field.defaultValue=String(percentages[index]);});
           panel.closest('.orders-fibonacci').querySelector('[data-allocation-source]').textContent=
             'Reparto del token guardado en el Master';
           saved=true;
