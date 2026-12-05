@@ -121,7 +121,7 @@ const dollar=x=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',m
 const quantity=x=>new Intl.NumberFormat('en-US',{maximumFractionDigits:x>=100?2:6}).format(x);
 const el=id=>document.getElementById(id);
 const cap=(x,a,b)=>Math.max(a,Math.min(x,b));
-function token(t){return `<span class="coin-tag"><span class="coin-icon"><img src="https://cryptologos.cc/logos/${symbols[t]||''}-logo.png" alt="" onerror="this.style.display='none'"><span class="coin-fallback">${t.slice(0,2)}</span></span><b>${t}</b></span>`}
+function token(t){return `<span class="coin-tag"><span class="coin-icon"><img src="/static/token-logos/${symbols[t]||''}-logo.png" alt="" onerror="this.style.display='none'"><span class="coin-fallback">${t.slice(0,2)}</span></span><b>${t}</b></span>`}
 function distribute(total, items, key){const out=items.map(()=>0);let remaining=total;for(let rounds=0;rounds<items.length+1 && remaining>1e-7;rounds++){const eligible=items.map((x,i)=>({i,free:Math.max(0,x[key]-out[i])})).filter(x=>x.free>1e-7);if(!eligible.length)break;const totalFree=eligible.reduce((s,x)=>s+x.free,0);const spent=Math.min(remaining,totalFree);for(const entry of eligible){const amount=Math.min(entry.free,spent*entry.free/totalFree);out[entry.i]+=amount;remaining-=amount;}}return out}
 // Calcula una cartera objetivo sin vender: capital necesario para diluir el mayor sobrepeso.
 // Con B por debajo de ese capital, distribuye entre déficits y conserva 100% del presupuesto.

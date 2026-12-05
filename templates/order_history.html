@@ -53,7 +53,7 @@
             <tr>
               <td>{% if row.date %}<time datetime="{{ row.date.isoformat() }}">{{ row.date.strftime('%d/%m/%Y %H:%M') }}</time><small>{{ row.date_label }}</small>{% else %}Sin fecha{% endif %}</td>
               <th scope="row"><span class="history-token">
-                <span class="history-token-icon" aria-hidden="true">{{ glyphs.get(row.token, row.token[:1]) }}{% if row.token in logos %}<img loading="lazy" src="https://cryptologos.cc/logos/{{ logos[row.token] }}-logo.png" alt="" onerror="this.remove()">{% endif %}</span>
+                <span class="history-token-icon" aria-hidden="true">{{ glyphs.get(row.token, row.token[:1]) }}{% if row.token in logos %}<img loading="lazy" src="/static/token-logos/{{ logos[row.token] }}-logo.png" alt="" onerror="this.remove()">{% endif %}</span>
                 <span>{{ row.token }}</span>
               </span></th>
               <td>{{ 'Compra' if row.side == 'BUY' else 'Venta' if row.side == 'SELL' else '—' }}</td>

@@ -1,0 +1,9 @@
+/* Keep token text available to sorting, filtering and assistive technology. */
+.token-with-logo{display:inline-flex;align-items:center;gap:.25em;vertical-align:baseline;white-space:nowrap}
+.token-with-logo img,.token-select-option::before{inline-size:1em;block-size:1em;flex:none;object-fit:contain;border-radius:50%;background-color:#fff}
+select.token-select-current{padding-inline-start:2em;background-image:var(--selected-token-logo);background-repeat:no-repeat;background-position:left .55em center;background-size:1em 1em}
+@supports (appearance:base-select) {
+  select.token-select,select.token-select::picker(select){appearance:base-select}
+  select.token-select::picker(select){background:var(--panel);color:var(--text)}
+  select.token-select .token-select-option::before{content:"";display:inline-block;background-image:var(--option-token-logo);background-size:contain;background-repeat:no-repeat}
+}
