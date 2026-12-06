@@ -108,11 +108,11 @@
       {% if read_only %}
       <p class="sub">{% if plan.locked %}BTC NEVER SELL.{% else %}
         {{ 'Reparto del token guardado en el Master.' if plan.saved else 'Reparto de referencia ' ~ plan.stage ~ ' del Master.' }}
-        {% if plan.selling and plan.base is not none %}Exchange libre <strong data-private="units">{{ number(plan.base, 8, 2) }}</strong> {{ selected }}.{% endif %}
+        {% if plan.selling and plan.base is not none %}Capacidad de venta según Tier y Exchange libre <strong data-private="units">{{ number(plan.base, 8, 2) }}</strong> {{ selected }}.{% endif %}
       {% endif %}</p>
       {% else %}
       <p class="sub">Simulación. {% if plan.locked %}BTC NEVER SELL.{% else %}
-        {{ 'Exchange libre' if plan.selling else 'Presupuesto del token' }}
+        {{ 'Capacidad de venta según Tier y Exchange libre' if plan.selling else 'Presupuesto del token' }}
         <strong data-private="{{ 'units' if plan.selling else 'money' }}">{{ number(plan.base, 8, 2) }}</strong>
         {{ selected if plan.selling else leg.currency }} · <span data-allocation-source>{{ 'Reparto del token guardado en el Master' if plan.saved else 'Reparto de referencia ' ~ plan.stage ~ ' del Master' }}</span>.
       {% endif %}</p>

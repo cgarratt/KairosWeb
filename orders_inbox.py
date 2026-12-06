@@ -7,7 +7,7 @@ Real activity remains exclusively in 05_ORDENES/06_FILLS after reconciliation.
 """
 from math import isfinite
 from wave_structure import SELL_RATIOS
-from venue_allocation import proportional_by_venue, projected_by_venue, funding_venue
+from venue_allocation import proportional_by_venue, funding_venue
 
 VENUES = {
     'BTC':'Binance', 'ETH':'Binance', 'SOL':'Binance', 'LINK':'Binance',
@@ -19,9 +19,8 @@ FIB_NAMES = ('38.2%', '50%', '61.8%', '78.6%')
 LEVEL_FIELDS = ('ref382','c1','c2','ref786')
 
 
-# A single read-only portfolio capacity policy for Balancer and Orders.
-# The browser's Sales Optimizer keeps a JS parity implementation verified by tests.
-TIER_SELL_FRACTIONS={'T1':.30,'T2':.70,'T3':1.0}
+# Exchange shares published in 04_CUSTODIA for the active tiers.
+TIER_SELL_FRACTIONS = {'T1': .30, 'T2': .50}
 _EPS=1e-8
 
 
@@ -56,26 +55,27 @@ def _checked(value, label):
     return number
 
 
-def sell_capacity_usdt(row):
-    """Maximum incremental SELL based on snapshot + SELL reservations.
-
-    Reserved SELL quantities must come from reconciled ledger data. A proposal
-    or an unconfirmed LIMIT never creates a reservation or a fill. The Sheets
-    reader fails closed for OPEN orders; an omitted reservation defaults to 0
-    only while the validated published state declares no active orders.
-    """
-    token=str(row['token']).upper()
-    tier=row.get('tier')
+def sell_capacity_units(token, tier, total, exchange, reserved):
+    """Incremental sell capacity after Exchange and tier reservations."""
     if tier not in TIER_SELL_FRACTIONS:
         raise ValueError('DATA ERROR: unapproved Tier')
-    total=_checked(row['units'],f'{token} total units')
-    exchange=_checked(row['exchange_units'],f'{token} Exchange')
-    reserved=_checked(row.get('reserved_sell_units',0),f'{token} SELL reserved')
-    price=_checked(row['price'],f'{token} Spot price')
-    if price <= 0 or exchange > total+_EPS or reserved > exchange+_EPS:
-        raise ValueError(f'DATA ERROR: {token} custodias/Spot inconsistentes')
-    return (0. if token=='BTC' else
-            price*max(0.,min(exchange-reserved,total*TIER_SELL_FRACTIONS[tier]-reserved)))
+    total = _checked(total, f'{token} total units')
+    exchange = _checked(exchange, f'{token} Exchange')
+    reserved = _checked(reserved, f'{token} SELL reserved')
+    if exchange > total + _EPS or reserved > exchange + _EPS:
+        raise ValueError(f'DATA ERROR: {token} custodias inconsistentes')
+    if token == 'BTC':
+        return 0.
+    return max(0., min(exchange, total * TIER_SELL_FRACTIONS[tier]) - reserved)
+
+
+def sell_capacity_usdt(row):
+    token = str(row['token']).upper()
+    price = _checked(row['price'], f'{token} Spot price')
+    if price <= 0:
+        raise ValueError(f'DATA ERROR: {token} Spot inválido')
+    return price * sell_capacity_units(token, row.get('tier'), row['units'],
+                                       row['exchange_units'], row.get('reserved_sell_units', 0))
 
 
 def overweight_sell_plan(rows, band_pp):
@@ -194,29 +194,6 @@ def _proximity(side, spot, target, threshold):
     return distance, 'EN_ESPERA'
 
 
-def _buy_allocation(items, budget, crypto, drift_band_pp=1.0, venue_cash=None, relative_band_pct=None):
-    """Balancer parity: buy INFRA only, never overshoot per-token targets.
-
-    One stage at a time, with the portfolio already marked to the simulated
-    stage prices. Unused stage capital remains in USDT, never forced across
-    over/neutral assets or structurally blocked tokens.
-    """
-    n=len(items)
-    values=[max(0.,float(x['current_usdt'])) for x in items]
-    targets=[max(0.,float(x['target'])) for x in items]
-    if crypto<=0 or budget<=0:return [0.]*n
-    permitted=[i for i in range(n) if
-               targets[i]>0 and (values[i]/crypto-targets[i])*100 < -(float(relative_band_pct)*targets[i] if relative_band_pct is not None else float(drift_band_pp))-1e-9]
-    if not permitted:return [0.]*n
-    gaps=[max(0.,targets[i]*crypto-values[i]) if i in permitted else 0. for i in range(n)]
-    if venue_cash is None:
-        return [0.]*n
-    alloc,left=projected_by_venue(values,targets,[i in permitted for i in range(n)],[funding_venue(x.get('token'),x.get('venue')) for x in items],venue_cash,budget)
-    venue_cash.clear();venue_cash.update(left)
-    return alloc
-
-
-
 def staged_buy_candidates(buy, budget, proximity_pct=1.0):
     """Hypothetical sequential fills only: four buy prices/weights per token.
 
@@ -242,26 +219,14 @@ def staged_buy_candidates(buy, budget, proximity_pct=1.0):
         # Parity with o2_sequential.js: an incomplete P1/P2 grid is N/D
         # for all stages, not a partially executable simulated schedule.
         px_all.append(prices if eligible.get(token) is True and all(prices) else [None]*4)
-    units=[]; targets=[]
-    for t in tokens:
-        spot=_finite_pos(t.get('price'))
-        current=max(0.,float(t.get('current_usdt') or 0))
-        units.append(current/spot if spot else max(0.,float(t.get('units') or 0)))
-        targets.append(max(0.,float(t['target'])))
-
-    # All four theoretical budgets total 100% of the slider maximum.
-    # This plan does NOT change when a token is blocked or over target.
-    budget=max(0.,float(budget))
-    target_sum=sum(targets)
-    if target_sum<=0:
-        return [],budget
-    stage_mix=[sum((targets[i]/target_sum)*weights[i][j]
-                   for i in range(len(tokens))) for j in range(4)]
-    mix_total=sum(stage_mix)
-    if abs(mix_total-1)>1e-8:
-        raise ValueError('Published tranche weights do not sum to 100%')
-    stage_budgets=[budget*stage_mix[j] for j in range(4)]
-    stage_budgets[3]=max(0.,budget-sum(stage_budgets[:3]))
+    # Published target weights divide the budget across tokens. Current
+    # portfolio weights do not affect eligibility for weekly purchases.
+    targets = [max(0., float(t['target'])) for t in tokens]
+    budget = max(0., float(budget))
+    target_sum = sum(targets)
+    if target_sum <= 0:
+        return [], budget
+    token_budgets = [budget * target / target_sum for target in targets]
 
     # The MASTER-approved O2 weight is a hard eligibility gate for NEW O2
     # proposals. An O4 allocation is independent and must remain untouched.
@@ -271,12 +236,8 @@ def staged_buy_candidates(buy, budget, proximity_pct=1.0):
     remaining=budget;candidates=[]
     venue_cash=dict(buy.get('venue_free_usdt') or {})
     for j in range(4):
-        sim_prices=[px_all[i][j] or _finite_pos(t.get('price')) or 0.
-                    for i,t in enumerate(tokens)]
-        values=[units[i]*sim_prices[i] for i in range(len(tokens))]
-        crypto=sum(values)
-        planned=min(remaining,sum(stage_budgets[:j+1])-(budget-remaining))
-        items=[]
+        caps = []
+        venues = []
         for i,token_row in enumerate(tokens):
             token=token_row['token']
             prefix='O4' if buy.get('weekly_context',{}).get(token,{}).get('mode')=='O4' else 'O2'
@@ -284,10 +245,9 @@ def staged_buy_candidates(buy, budget, proximity_pct=1.0):
             may_buy=(px_all[i][j] is not None
                      and px_all[i][j]<(_finite_pos(token_row.get('price')) or 0)
                      and state=='PROPUESTA' and weights[i][j]>0)
-            items.append({'target':targets[i] if may_buy else 0.,
-                          'current_usdt':values[i],
-                          'venue':token_row.get('venue') or VENUES.get(token),'token':token})
-        spends=_buy_allocation(items,planned,crypto,buy.get('drift_band_pp',1.0),venue_cash,buy.get('drift_band_relative_pct'))
+            caps.append(token_budgets[i] * weights[i][j] if may_buy else 0.)
+            venues.append(funding_venue(token, token_row.get('venue') or VENUES.get(token)))
+        spends, venue_cash = proportional_by_venue(caps, venues, venue_cash, remaining)
         actually_spent=0.
         for i,t in enumerate(tokens):
             price=px_all[i][j];a=max(0.,spends[i]) if price else 0.
@@ -320,7 +280,6 @@ def staged_buy_candidates(buy, budget, proximity_pct=1.0):
                 'source':'Compras · retroceso semanal','note':'Compra secuencial simulada; toque de precio no acredita fill',
                 'sizing_status':'SIMULADO',
             })
-            if price:units[i]+=a/price
             actually_spent+=a
         remaining=max(0.,remaining-actually_spent)
     return candidates,remaining
