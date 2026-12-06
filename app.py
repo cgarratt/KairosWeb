@@ -30,7 +30,7 @@ from hype_weekly import aggregate_weeks, HypeHistoryError
 from portfolio_unrealized import summarize_unrealized, portfolio_allocation, category_allocation, pri_valuation_history, btc_equivalent, current_capital_distribution
 from venue_allocation import cash_from_snapshot, TOKEN_VENUES
 from liquidity_reserves import budgets_from_master
-from orders_inbox import drift_tone, tradingbot_tokens
+from orders_inbox import drift_tone, sell_capacity_units, tradingbot_tokens
 from orders_fibo_allocation import OrderAllocationError, published_allocation, whole_percentages
 from kairos_sheets_features import (
     unread_alerts, mark_alert_read, mark_all_alerts_read, settings_data, prepare_changes,
@@ -1885,9 +1885,10 @@ def _pwa_fibonacci_plan(leg, token, state, buy=None, candidates=()):
     elif selling and not state.get('read_only_valuation'):
         key = 'PUMPFUN' if token == 'PUMP' else token
         custody = snapshot.get('custody_core_blocked__core_strategic__exchange', {}).get(key)
-        if custody is not None:
+        tier = state.get('tiers', {}).get(key)
+        if custody is not None and tier is not None:
             reserved = snapshot.get('reserved_sell_units_by_token', {}).get(key, 0)
-            base = max(0., custody[2] - reserved)
+            base = sell_capacity_units(token, tier, sum(custody), custody[2], reserved)
     elif not selling:
         if snapshot.get('physical_total_USDT') == 0:
             base = 0.0
@@ -2691,7 +2692,7 @@ def _deployed_asset_status():
         'venue_allocation': ('venue_allocation.py', ('def proportional_by_venue(', 'def cash_from_snapshot(')),
         'venue_buy_ui': ('templates/trade_sim.html', ('venue-cash-summary','venueFreeUSDT:source.venue_free_usdt')),
         'venue_buy_js': ('static/o2_sequential.js', ('function proportionalByVenue(', 'venueCashRemaining')),
-        'venue_buy_orders': ('orders_inbox.py', ('spends=_buy_allocation(items,planned,crypto', 'venue_free_usdt')),
+        'venue_buy_orders': ('orders_inbox.py', ('spends, venue_cash = proportional_by_venue(', 'venue_free_usdt')),
         'compras_template': ('templates/trade_sim.html', ('<th>% Peso</th>', 'renderO2Fibonacci', 'allocation-slider', 'data-o2-ui-version')),
         'o2_simulator': ('static/o2_sequential.js', ('classifyDrift', 'snapshots')),
         'report_notices': ('static/report_notices.js', ('data-report-notice', 'Cerrar aviso')),
