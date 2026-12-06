@@ -27,6 +27,10 @@
 .fc-previous-ch-marker{fill:var(--panel);stroke:var(--muted);stroke-width:2}
 .fc-line{stroke:#3276cc;stroke-width:3;fill:none;stroke-linejoin:round}.fc-dot{fill:#2680d5;stroke:white;stroke-width:2}
 .fc-spot-line{stroke:#db8640;stroke-width:2;stroke-dasharray:9 6;vector-effect:non-scaling-stroke}.fc-spot-label{fill:#db8640;font-size:0.75rem;font-weight:800}
+.fc-average-cost-line{stroke:var(--fc-average-cost);stroke-width:2;stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+.fc-average-cost-label{fill:var(--fc-average-cost);font-size:0.75rem;font-weight:800}
+.fc-chart{--fc-average-cost:#713f96}
+:is([data-theme="dark"],[data-theme="black"]) .fc-chart{--fc-average-cost:#d9a7ff}
 .fc-legend{font-size:0.75rem;color:#536b8a;line-height:1.6}
 .fc-step{color:#2465b5;font-weight:800}.fc-fixed-pivot{font-size:0.6875rem;font-weight:700;color:var(--muted,#566a83);margin-top:3px}
 .fc-deploy-values{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.fc-deploy-values>div{display:grid;gap:3px;min-width:115px}.fc-deploy-values .fc-step{font-size:1.4375rem}.fc-slider{width:100%;accent-color:#266ac6}.wave-value-row{background:#f4f8fe}.wave-value-row td{border-bottom:2px solid #cfdfef}.wave-value-row td:first-child{background:#f4f8fe}
@@ -52,7 +56,7 @@
 <section class="panel span-12"><div class="fc-hero"><div><h2>Forecast · Ondas y retrocesos</h2><p class="sub">Tabla de referencias O2 y simulador Cycle Low → O5. Compras O2 y O4: hasta USDT físico menos ReservaTrading QF; ventas O3/O5: tramos Fibonacci del escenario. Datos históricos de referencia + escenarios hipotéticos. No representa pronósticos certificados.</p></div><span class="badge info">SIMULACIÓN · SIN ÓRDENES</span></div>
 
 <p class="footer-note">Referencia de niveles: {{ payload.o2_source }} · Cotizaciones Spot observadas: {{ payload.generated_at }} · Unidades snapshot: {{ payload.snapshot_note }}</p></section>
-<section class="panel span-12"><div class="fc-hero"><div><h2>Trayectoria del ciclo por token</h2><p class="sub">Los pivotes VALIDADO y CONFIRMADO conservan el precio publicado; sólo PROPUESTO admite cambios de escenario. Eje por etapas, no temporal. La línea punteada muestra el Spot del MCP y no es un pivote.</p></div><div class="fc-field" style="flex:0 0 190px"><label for="chart-token">Token</label><select id="chart-token">{% for row in payload.pivot_rows %}<option value="{{ row.token }}"{% if row.token == 'BTC' %} selected{% endif %}>{{ row.token }}</option>{% endfor %}</select></div></div>
+<section class="panel span-12"><div class="fc-hero"><div><h2>Trayectoria del ciclo por token</h2><p class="sub">Los pivotes VALIDADO y CONFIRMADO conservan el precio publicado; sólo PROPUESTO admite cambios de escenario. Eje por etapas, no temporal. Las líneas horizontales muestran el Spot del MCP y el precio medio del MASTER.</p></div><div class="fc-field" style="flex:0 0 190px"><label for="chart-token">Token</label><select id="chart-token">{% for row in payload.pivot_rows %}<option value="{{ row.token }}"{% if row.token == 'BTC' %} selected{% endif %}>{{ row.token }}</option>{% endfor %}</select></div></div>
 <div class="fc-macro-anchors">
   <div><strong>CH del ciclo anterior</strong><span id="forecast-cycle-high">N/D</span></div>
   <div><strong>CL del nuevo ciclo</strong><span id="forecast-cycle-low">N/D</span></div>
@@ -151,11 +155,15 @@ function drawCurve(waves){
  const currency=choice.token==='HYPE'?'USDC':'USDT';
  const spot=position&&currency==='USDT'?Number(position.price):NaN;
  const validSpot=Number.isFinite(spot)&&spot>0;
+ const averageCost=currency==='USDT'?fc.average_cost_usdt?.[choice.token]:null;
+ const hasAverageCost=Number.isFinite(averageCost)&&averageCost>0;
+ const showAverageCost=hasAverageCost&&document.documentElement.dataset.balances==='visible';
  const ch=Number(anchors?.cycle_high);
  const hasCH=Number.isFinite(ch)&&ch>0;
  const prices=choice.values;
  const domain=[...prices];
  if(validSpot)domain.push(spot);
+ if(showAverageCost)domain.push(averageCost);
  if(hasCH)domain.push(ch);
  const lo=Math.min(...domain),hi=Math.max(...domain),span=(hi-lo)||1;
  const xx=i=>145+(i+Number(hasCH))*520/(prices.length-1+Number(hasCH));
@@ -184,6 +192,16 @@ function drawCurve(waves){
   const labelY=ySpot>390?ySpot-10:ySpot+17;
   node('text',{x:701,y:labelY,'text-anchor':'end',class:'fc-spot-label'},`Spot ${price(spot)}`);
  }
+ if(showAverageCost){
+  const yCost=yy(averageCost);
+  const label=`Precio medio ${price(averageCost)} USDT`;
+  const line=node('line',{x1:110,y1:yCost,x2:710,y2:yCost,class:'fc-average-cost-line',
+    'aria-label':`${choice.token} · ${label} · MASTER`});
+  const tooltip=document.createElementNS(ns,'title');
+  tooltip.textContent=`${label} · Costo promedio del inventario publicado en el MASTER.`;
+  line.appendChild(tooltip);
+  node('text',{x:119,y:yCost-9,'text-anchor':'start',class:'fc-average-cost-label'},label);
+ }
  if(hasCH){
   const x=xx(-1),y=yy(ch);
   const [clX,clY]=points[0];
@@ -208,8 +226,10 @@ function drawCurve(waves){
   node('text',{x,y:451,class:'wave-stage-label','text-anchor':'middle'},names[i]);
   node('text',{x,y:Math.max(20,y-17),class:'wave-price-label','text-anchor':'middle'},price(prices[i]));
  });
+ const averageNote=showAverageCost?'Precio medio '+price(averageCost)+' USDT · MASTER':
+  hasAverageCost?'Precio medio oculto':'Precio medio N/D en '+currency;
  const fixed=choice.locked?.length?' · Fijos del Master: '+choice.locked.map(k=>k.toUpperCase()+' '+choice.statuses[k]).join(', '):'';
- $('chart-info').textContent=`${choice.token} · ${validSpot?'Spot MCP '+price(spot)+' ('+(fc.generated_at||'hora N/D')+')':'Spot '+currency+' N/D'}${hasCH?' · Tramo punteado CH–CL del ciclo anterior':''}${fixed} Sin órdenes ni cambios en pivotes publicados.`;
+ $('chart-info').textContent=`${choice.token} · ${validSpot?'Spot MCP '+price(spot)+' ('+(fc.generated_at||'hora N/D')+')':'Spot '+currency+' N/D'} · ${averageNote}${hasCH?' · Tramo punteado CH–CL del ciclo anterior':''}${fixed} Sin órdenes ni cambios en pivotes publicados.`;
 }
 
 
@@ -284,6 +304,8 @@ function renderAll(){
 
 ['o2-choice','o3-choice','o4-choice','o5-choice'].forEach(id=>$(id).addEventListener('change',renderAll));
 $('chart-token').addEventListener('change',()=>{renderO1Selector();drawCurve(calcWaves());});
+new MutationObserver(()=>drawCurve(calcWaves())).observe(document.documentElement,
+ {attributes:true,attributeFilter:['data-balances']});
 $('o1-choice').addEventListener('change',()=>{
  o1RatioByToken.set($('chart-token').value,$('o1-choice').value);
  renderAll();
