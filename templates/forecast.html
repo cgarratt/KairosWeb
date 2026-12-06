@@ -183,14 +183,15 @@ function drawCurve(waves){
   node('line',{x1:110,y1:y,x2:710,y2:y,stroke:'currentColor','stroke-opacity':'.22','stroke-width':1});
   node('text',{x:102,y:y+5,'text-anchor':'end',fill:'currentColor','font-size':'0.875rem','font-weight':'600'},axisPrice(tick));
  }
+ const referenceLabelX=701;
+ const ySpot=validSpot?yy(spot):null;
+ const spotLabelY=validSpot?(ySpot>390?ySpot-10:ySpot+17):null;
  if(validSpot){
-  const ySpot=yy(spot);
   const spotSource={{ spot_source|tojson }};
   const line=node('line',{x1:110,y1:ySpot,x2:710,y2:ySpot,class:'fc-spot-line','data-spot-reference':spotSource,
     'aria-label':`Spot actual ${choice.token} ${price(spot)} observado ${fc.generated_at||'N/D'}`});
   const tooltip=document.createElementNS(ns,'title');tooltip.textContent=`Spot ${spotSource} MCP: ${price(spot)} · Observado: ${fc.generated_at||'N/D'} · Referencia informativa; no modifica ondas.`;line.appendChild(tooltip);
-  const labelY=ySpot>390?ySpot-10:ySpot+17;
-  node('text',{x:701,y:labelY,'text-anchor':'end',class:'fc-spot-label'},`Spot ${price(spot)}`);
+  node('text',{x:referenceLabelX,y:spotLabelY,'text-anchor':'end',class:'fc-spot-label'},`Spot ${price(spot)}`);
  }
  if(showAverageCost){
   const yCost=yy(averageCost);
@@ -200,7 +201,9 @@ function drawCurve(waves){
   const tooltip=document.createElementNS(ns,'title');
   tooltip.textContent=`${label} · Costo promedio del inventario publicado en el MASTER.`;
   line.appendChild(tooltip);
-  node('text',{x:119,y:yCost-9,'text-anchor':'start',class:'fc-average-cost-label'},label);
+  const costLabelY=yCost-9;
+  const labelY=validSpot&&Math.abs(costLabelY-spotLabelY)<15?spotLabelY-15:costLabelY;
+  node('text',{x:referenceLabelX,y:labelY,'text-anchor':'end',class:'fc-average-cost-label'},label);
  }
  if(hasCH){
   const x=xx(-1),y=yy(ch);
