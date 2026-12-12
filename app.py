@@ -425,10 +425,15 @@ class PrimaryUnavailable(RuntimeError):
         self.http_status=status
         super().__init__('Binance market service unavailable')
 
+class KuCoinSpotUnavailable(RuntimeError):
+    pass
+
+
 class BackupUnavailable(RuntimeError):
     pass
 
 def _backup_allowed(exc):
+    if isinstance(exc, KuCoinSpotUnavailable):return True
     status=_http_status(exc)
     if status is not None:return status in (418,429,500,502,503,504)
     pending=[exc];seen=set()
@@ -488,6 +493,11 @@ def _refresh_binance_snapshot():
             if pause:raise pause
             spot=_accept_mcp_response(env,asyncio.run(_spot_call(env,tool)))
             if spot.get('status')!='OK':
+                if (env == 'KUCOIN_MCP_URL' and spot.get('status') == 'DATA_ERROR'
+                        and spot.get('source') == source and spot.get('provider') == 'KUCOIN'
+                        and spot.get('reason') == 'KuCoin API status not OK'
+                        and spot.get('records') == []):
+                    raise KuCoinSpotUnavailable('KuCoin API returned no Spot quotes')
                 status=spot.get('http_status')
                 if status in (500,502,503,504):raise PrimaryUnavailable(status)
                 if spot.get('error_category')=='NETWORK' or any(t in str(spot.get('reason','')).lower() for t in ('timeout','timed out','network unavailable','connection refused','connection reset')):
